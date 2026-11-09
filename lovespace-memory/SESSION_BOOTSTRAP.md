@@ -1,0 +1,130 @@
+# 新会话恢复上下文 · LoveSpace
+
+> **读我优先**：新建会话窗口时先读本文件，再按下方 SOP 拉取所需文档。
+> **权威源**：本目录 `lovespace-memory/` 是唯一进 Git、可跨会话/跨设备共享的上下文源；`.workbuddy/memory/` 是工具自动维护的本地工作记忆（被根 `.gitignore` 忽略），仅作补充。两者冲突时**以本目录为准**。
+
+## 一、30 秒速览
+
+| 项 | 当前值（2026-11-09） |
+|---|---|
+| 仓库 | 根目录 `meng-lovespace` 为**唯一 Git 仓库**；分支 `main`；`origin` = `https://github.com/amateur-M/meng-lovespace.git` |
+| 最近提交 | `0d92c2d`（2026-11-09，聚合各子项目源码）；跟踪 482 个文件，全为普通 blob、无 gitlink |
+| 产品 | LoveSpace 情侣向全栈应用：认证 / 情侣绑定 / 时间轴 / 相册 / 私信 / 共同计划 / 纪念日 / AI 能力 / admin 后台 |
+| 当前主线 | **前端 V2 重构**：规划已完成（终版清单），**代码零改动、分支未创建** |
+| 下一步 | 执行 P0，见 [TODO.md](./TODO.md) |
+| 设计基准 | `lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json` |
+| 后端契约 | **冻结**：73 个唯一 `/api/v1` 端点、约 90 处调用点，另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
+
+## 二、新会话 SOP（按顺序读，不必一次全加载）
+
+1. **本文件** — 拿到当前状态与不可违背的约束。
+2. **[CHANGELOG.md](./CHANGELOG.md)** — 看上次会话之后改了什么。
+3. **[TODO.md](./TODO.md)** — 看现在该做什么、做到哪一步。
+4. **[INDEX.md](./INDEX.md)** — 按具体任务路由到领域文档（后端 RAG、部署、结构、编码规则等）。
+5. **仅当任务是前端 V2 重构**：再读 **[FRONTEND_REFACTOR_V2_CHECKLIST.md](./FRONTEND_REFACTOR_V2_CHECKLIST.md)**（431 行：120 条逐文件处置 + P0–P6 门禁 + D1–D6 决策）。
+
+> **会话结束写回**：产生实质改动 → 追加 `CHANGELOG.md`；待办变化 → 更新 `TODO.md`；决策变化 → 更新 `decisions.md`、本文件与重构清单；阶段完成 → 更新 `TODO.md` 阶段看板。
+
+### 开场指令模板（可直接复制给新会话）
+
+新会话看不到旧对话，**不要只说「继续上次」**。把下面这段作为新会话的第一条消息发出（按场景替换【本次任务】）：
+
+```text
+【项目】D:/Projects/myself-projects/meng-lovespace（LoveSpace 情侣空间全栈项目）
+
+【第一步：恢复上下文，先别动手】
+请按顺序读以下文件，不要一次加载全部文档：
+1. lovespace-memory/SESSION_BOOTSTRAP.md
+2. lovespace-memory/CHANGELOG.md（只看最近一次会话）
+3. lovespace-memory/TODO.md
+4. lovespace-memory/INDEX.md（只用于按任务路由）
+
+读完后先用 5 行以内复述：当前主线、当前阶段与下一步、不可违背的约束、
+当前未提交的改动。在我确认之前，不要修改文件、不要建分支、不要提交。
+
+【权威源】lovespace-memory/ 随 Git 提交，是唯一权威上下文源；
+.workbuddy/memory/ 是本地工作记忆（被 .gitignore 忽略），冲突时以前者为准。
+
+【本次任务】
+（写这次要做什么，例如：执行 P0 / 只恢复上下文等我安排 / 处理后端某个问题）
+
+【结束写回】
+完成后追加 CHANGELOG.md、更新 TODO.md 的勾选与阶段看板；
+若决策变更，同步 SESSION_BOOTSTRAP.md 与 FRONTEND_REFACTOR_V2_CHECKLIST.md。
+```
+
+**极简版**（日常够用）：
+
+```text
+先读 lovespace-memory/SESSION_BOOTSTRAP.md，按其中的 SOP 恢复上下文，
+复述当前状态后等我下指令；权威源以 lovespace-memory/ 为准。
+```
+
+**按场景改【本次任务】那一句**
+
+| 场景 | 改写 |
+|---|---|
+| 只想确认状态 | 「仅恢复并复述，等我下指令前不要动手」 |
+| 继续重构 | 「按 TODO.md 第一节执行 P0，逐条勾选，遇到门禁停下汇报」 |
+| 后端 / RAG / 部署等非重构任务 | 「按 INDEX.md 路由到对应文档，不必读 FRONTEND_REFACTOR_V2_CHECKLIST.md」 |
+| 换设备或团队协作者 | 追加「文档随 Git 同步，以仓库当前版本为准，不要依赖本地 .workbuddy/memory/」 |
+
+**四个坑**：① 项目绝对路径别省，新会话 cwd 可能不同；② 别一次读全（`progress.md` 约 52KB、`RAG_PHASED_OPTIMIZATION.md` 838 行）；③ 别省「先复述再动手」——当前前端代码零改动、分支未建，且可能有未提交改动；④ 别忘写回约定，否则 `CHANGELOG.md` / `TODO.md` 会过期，下次会话恢复到旧状态。
+
+## 三、当前主线：前端 V2 重构
+
+### 用户已确认的四项决策（不可自行推翻）
+
+| 项 | 决策 |
+|---|---|
+| Ant Design | **完全移除**，UI 全部自建 + Tailwind 3，零 UI 组件库 |
+| 框架版本 | **维持** Vite 5 / React 18 / TypeScript 5.9 / Tailwind 3，不升级 |
+| 迁移方式 | **新分支重写**（`refactor/ui-v2`），后端契约冻结 |
+| 范围 | 不动后端、不加业务功能、不发明无设计稿页的新视觉语言、不做移动端专属视觉 |
+
+### D1–D6 终版（详见清单第 8 节）
+
+- **D1 图标**：从设计稿 SVG 规范化自建 `design/icons.ts` + `Icon.tsx`（24×24 / `currentColor`），零图标库。
+- **D2 服务端状态**：`@tanstack/react-query@^5`；zustand 仅存纯客户端状态；不做乐观更新；WS/SSE 用 `setQueryData` 同步。
+- **D3 响应式**：桌面优先，验收 1440×960、最低 1280；<1280 横向滚动只读降级，**移除现有 6 档响应式导航**。
+- **D4 无设计稿页**：`/emotion` 与 10 个 admin 页按同一 token 重绘，只验功能；不设 `/legacy/*`。
+- **D5 字体**：`@fontsource/noto-sans-sc` + `@fontsource/outfit` 本地自托管（OFL-1.1），移除 Google Fonts CDN。
+- **D6 表单**：自建 `useForm` + 原生 `date`/`datetime-local` + dayjs；不引入 RHF/zod/日历库，不自建日历面板。
+
+**最终依赖**：移除 `antd`、`@ant-design/cssinjs`；仅新增 1 个数据层包 + 2 个字体包；保留 `react-router-dom` / `zustand` / `axios` / `dayjs` / `echarts`。
+
+## 四、不可违背的约束
+
+1. **后端契约冻结**：`services/` 与 `types/` 在 P0 单独提交，之后禁止改端点字符串、请求体与响应字段解析。
+2. **单仓库**：只在根目录 `meng-lovespace` 提交；**不要**在 `lovespace-*` 子目录 `git init` / `git submodule add`，否则父仓库会重新识别为嵌套仓库。三个原子仓库 `.git` 已移至工作区外 `D:/Projects/myself-projects/.meng-lovespace-git-backup-20261109`（含完整历史，可移回恢复）。
+3. **token 单一来源**：`lovespace-ui/变量信息.json` → `design/tokens.css` / `tokens.ts` → Tailwind `theme.extend`；禁止新增硬编码色值。主色 `#E3789C`、深玫瑰 `#C95980`、奶油白 `#FDF8F7`、深墨 `#2E2629`；间距基数 8；卡片圆角 24 / 按钮 50 / 输入 16；Noto Sans SC + Outfit。
+4. **设计稿解析方式**：中文文案在 `data-pagx-text` 属性，图层名在 `data-name`，坐标在 `data-page-offset`；span 内是 PUA 字形，直接读文本会乱码。
+5. **布局基准**：固定 240px 侧栏 + 64px 顶栏 + 48px 页边距、无 Footer；9 项主导航，含「个人中心」、不含「情感洞察」。
+
+## 五、目录与关键事实
+
+| 目录 | 内容 |
+|---|---|
+| `lovespace-backend/` | Spring Boot 3.4.x 多模块 Maven（Java 21）：`lovespace-common` / `lovespace-user` / `lovespace-ai`；接口前缀 `/api/v1` |
+| `lovespace-frontend/` | React 18 + Vite 5 + TS 5.9 + antd 5 + Tailwind 3 + Zustand 4 + axios + ECharts；120 文件 / `src` 12,661 行 / 57 个 tsx；24 个路由页 |
+| `lovespace-memory/` | 本目录：项目上下文文档（进 Git） |
+| `lovespace-ui/` | 设计稿与 token 源文件（无独立仓库） |
+
+**已知风险 / 前置条件**
+
+- `node_modules` 未安装，`npm run build` / `lint` **尚未实测**；P0 第一步必须先建可复现基线。
+- 前端 `services/http.ts` 无响应拦截器 / 401 / token 刷新；`Chat.tsx` 直连 5 个 `/api/v1/messages` 接口；WS 重连定时器未清理；`AILoveQA.tsx` 1321 行。
+- `@ant-design/icons` 被 22 个文件引用但未在 `package.json` 声明，靠 antd 传递依赖生效；移除 antd 后必须清零。
+- 后端 `lovespace-user/src/main/resources/application.yml` 含明文数据库凭据，已随 `0d92c2d` 进入 Git 历史；若仓库公开需脱敏并清理历史（**具体值不在本目录记录**）。
+- 设计稿图片均为渐变占位块，真实照片待产品提供；清单中按占位实现，不视为还原缺陷。
+
+## 六、文档地图
+
+| 文件 | 作用 |
+|---|---|
+| **SESSION_BOOTSTRAP.md** | 本文件：新会话入口、状态快照、约束 |
+| **CHANGELOG.md** | 改动记录（时间倒序，append） |
+| **TODO.md** | 待办追踪、阶段看板、续接点 |
+| **INDEX.md** | 按任务路由到全部领域文档 |
+| **FRONTEND_REFACTOR_V2_CHECKLIST.md** | 前端 V2 重构终版清单（唯一任务权威源） |
+| `decisions.md` / `progress.md` / `goals.md` / `blockers.md` | 既有架构决策 / 实现进度 / 目标 / 环境依赖 |

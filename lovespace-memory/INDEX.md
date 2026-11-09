@@ -1,11 +1,15 @@
 # memory/ 索引（按需加载）
 
-本目录用于会话衔接与项目上下文。**新开 Cursor 窗口时请先读本文件**，再按任务只打开需要的文档，不必一次加载全部。
+本目录用于会话衔接与项目上下文。**新开会话窗口时请先读 [SESSION_BOOTSTRAP.md](./SESSION_BOOTSTRAP.md)**（状态快照 + 约束 + 必读顺序），再回到本文件按任务只打开需要的文档，不必一次加载全部。
 
 ## 按任务快速路由
 
 | 场景 | 打开文件 |
 |------|------------|
+| **新会话恢复上下文**（当前状态、不可违背的约束、必读顺序） | [SESSION_BOOTSTRAP.md](./SESSION_BOOTSTRAP.md) |
+| **改动记录**（时间倒序，看上次会话改了什么） | [CHANGELOG.md](./CHANGELOG.md) |
+| **待办追踪**（当前焦点、P0–P6 看板、续接点） | [TODO.md](./TODO.md) |
+| **前端 V2 重构**（逐文件任务、D1–D6、阶段门禁） | [FRONTEND_REFACTOR_V2_CHECKLIST.md](./FRONTEND_REFACTOR_V2_CHECKLIST.md) |
 | 代码风格、分层、前后端约定、注释与日志 | [CODING_RULES.md](./CODING_RULES.md)（项目规则已摘要至 `.cursor/rules/lovespace-coding-standards.mdc`） |
 | 仓库目录、模块职责、API/路由速查 | [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) |
 | 架构决策、库表、认证、WebSocket、业务规则细节 | [decisions.md](./decisions.md) |
@@ -22,6 +26,10 @@
 
 | 文件 | 用途 |
 |------|------|
+| **SESSION_BOOTSTRAP.md** | **新会话第一入口**：30 秒速览、必读 SOP、当前主线与 D1–D6、不可违背的约束、目录与已知风险 |
+| **CHANGELOG.md** | 改动记录：时间倒序、append-only，记录每次会话做了什么 |
+| **TODO.md** | 待办追踪：P0 当前焦点、P0–P6 阶段看板、本次会话完成项、其他待办与阻塞 |
+| **FRONTEND_REFACTOR_V2_CHECKLIST.md** | **前端 V2 重构终版 v1.0**：120 条逐文件处置、167 个勾选项、冻结契约、token、自建组件、D1–D6、风险与全局验收 |
 | **INDEX.md** | 本索引：路由表 + 文件清单，供新窗口按需拉取上下文 |
 | **CODING_RULES.md** | 编码规则：后端/前端风格、注释、日志；与 `decisions.md` 一并生效 |
 | **PROJECT_STRUCTURE.md** | 根目录与前后端目录说明、API 与前端路由速查 |
@@ -37,6 +45,7 @@
 
 ## 建议加载顺序（典型任务）
 
+0. **任何新会话**：`SESSION_BOOTSTRAP.md`（状态与约束）→ `CHANGELOG.md`（最近改动）→ `TODO.md`（当前待办）→ 再按本表选领域文档。
 1. **改接口或 Controller**：`PROJECT_STRUCTURE.md`（路径速查）→ 必要时 `decisions.md`（安全/参数约定）。
 2. **改表或迁移**：`decisions.md`（表与字段约定）→ `blockers.md`（脚本依赖顺序）。
 3. **改前端页面或 API 调用**：`CODING_RULES.md`（请求/超时/状态）→ `PROJECT_STRUCTURE.md`（路由与服务文件位置）。
@@ -45,8 +54,10 @@
 6. **RAG 优化专项（缓存/压缩/埋点/可视化）**：`RAG_OPTIMIZATION.md`（已落地设计）→ `love-qa-rag.md`（接口与配置）→ `decisions.md`（架构决策）。
 7. **RAG 后续迭代 / Sprint 规划**：`RAG_PHASED_OPTIMIZATION.md`（分阶段任务拆解）→ `love-qa-rag.md`（现状）→ `progress.md`（进度）。
 8. **情侣行程规划 Agent**：`TRAVEL_PLANNER_AGENT.md`（P0–P3 计划与验收）→ `decisions.md` §旅游规划 → `lovespace-ai/.../travel/` 源码。
+9. **前端 V2 重构**：`SESSION_BOOTSTRAP.md` → `TODO.md`（确认当前阶段）→ `FRONTEND_REFACTOR_V2_CHECKLIST.md`（只读该阶段章节）→ 必要时 `PROJECT_STRUCTURE.md`。
 
-## 与 Cursor 的配合
+## 与 Cursor / WorkBuddy 的配合
 
 - 项目级编码规则：`.cursor/rules/lovespace-coding-standards.mdc`（`alwaysApply`，与本文档的 CODING_RULES 对齐）。
 - 需要完整条文或更新规范时，再打开 `memory/CODING_RULES.md`。
+- **上下文权威源**：本目录随根目录唯一 Git 仓库纳入版本控制；`.workbuddy/memory/` 是工具本地工作记忆（被 `.gitignore` 忽略），冲突时以本目录为准。
