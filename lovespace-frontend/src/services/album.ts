@@ -1,6 +1,7 @@
 import { http } from './http'
 import type { ApiResponse } from '../types/api'
 import { MEDIA_CHUNK_THRESHOLD_BYTES, uploadMediaResumable } from './mediaChunkUpload'
+import type { UploadOptions } from './mediaChunkUpload'
 
 export type Album = {
   id: string
@@ -142,10 +143,17 @@ export async function uploadAlbumPhotoAuto(
   albumId: string,
   file: File,
   extra?: UploadPhotoExtra,
-  thresholdBytes: number = MEDIA_CHUNK_THRESHOLD_BYTES,
+  options?: UploadOptions & { thresholdBytes?: number },
 ) {
+  const thresholdBytes = options?.thresholdBytes ?? MEDIA_CHUNK_THRESHOLD_BYTES
   if (file.size > thresholdBytes) {
-    const imageUrl = await uploadMediaResumable({ target: 'ALBUM', albumId, file })
+    const imageUrl = await uploadMediaResumable({
+      target: 'ALBUM',
+      albumId,
+      file,
+      signal: options?.signal,
+      onProgress: options?.onProgress,
+    })
     const resp = await registerAlbumPhotoFromUrl(albumId, { imageUrl, ...extra })
     if (resp.code !== 0 || !resp.data) {
       throw new Error(resp.message || '登记照片失败')

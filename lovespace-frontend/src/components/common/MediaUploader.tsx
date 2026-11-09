@@ -7,11 +7,16 @@ import { cx } from '../../lib/cx'
 import { resolveMediaUrl } from '../../utils/mediaUrl'
 import { isTimelineVideoUrl } from '../../utils/timelineMedia'
 
+export type UploadTaskOptions = {
+  signal: AbortSignal
+  onProgress: (percent: number) => void
+}
+
 export type MediaUploaderProps = {
   value: string[]
   onChange: (urls: string[]) => void
-  /** 单文件上传实现（时间轴 / 相册 / 头像各自注入，统一进度与错误处理） */
-  upload: (file: File) => Promise<string>
+  /** 单文件上传实现（时间轴 / 相册各自注入）；signal 需透传给分片上传以支持取消 */
+  upload: (file: File, options: UploadTaskOptions) => Promise<string>
   validate?: (file: File) => string | null
   accept?: string
   maxCount?: number
@@ -21,11 +26,11 @@ export type MediaUploaderProps = {
   className?: string
 }
 
-type Pending = { id: number; name: string }
+type Pending = { id: number; name: string; percent: number; controller: AbortController }
 
 /**
  * 统一上传入口（替代 UploadButton / antd Upload）：
- * 每次选择文件后串行上传（避免并发占用带宽），失败逐条提示且不阻塞其它文件。
+ * 串行上传避免带宽争抢，单文件可取消并显示百分比；失败逐条提示且不影响其它文件。
  */
 export function MediaUploader({
   value,
@@ -47,12 +52,13 @@ export function MediaUploader({
   const remaining = maxCount - value.length
   const canAdd = remaining > 0
 
+  const updatePending = (id: number, patch: Partial<Pending>) =>
+    setPending((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
     const list = Array.from(files).slice(0, remaining)
-    if (files.length > remaining) {
-      toast.warning(`最多还能添加 ${remaining} 个文件`)
-    }
+    if (files.length > remaining) toast.warning(`最多还能添加 ${remaining} 个文件`)
 
     for (const file of list) {
       const error = validate?.(file)
@@ -61,12 +67,17 @@ export function MediaUploader({
         continue
       }
       const id = Date.now() + Math.random()
-      setPending((prev) => [...prev, { id, name: file.name }])
+      const controller = new AbortController()
+      setPending((prev) => [...prev, { id, name: file.name, percent: 0, controller }])
       try {
-        const url = await upload(file)
+        const url = await upload(file, {
+          signal: controller.signal,
+          onProgress: (percent) => updatePending(id, { percent }),
+        })
         onChange([...value, url])
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `${file.name} 上传失败`)
+        if ((err as Error).name === 'AbortError') toast.info(`${file.name} 已取消`)
+        else toast.error(err instanceof Error ? err.message : `${file.name} 上传失败`)
       } finally {
         setPending((prev) => prev.filter((item) => item.id !== id))
       }
@@ -116,10 +127,18 @@ export function MediaUploader({
         {pending.map((item) => (
           <div
             key={item.id}
-            className="flex aspect-square flex-col items-center justify-center gap-2 rounded-image border border-dashed border-subtle bg-softPink text-caption text-secondary"
+            className="relative flex aspect-square flex-col items-center justify-center gap-2 rounded-image border border-dashed border-subtle bg-softPink px-2 text-caption text-secondary"
           >
-            <Spinner size={18} className="text-brand" />
-            <span className="max-w-full truncate px-2">{item.name}</span>
+            <Spinner size={16} className="text-brand" />
+            <span className="max-w-full truncate">{item.name}</span>
+            <span className="text-brand-deep">{item.percent}%</span>
+            <button
+              type="button"
+              onClick={() => item.controller.abort()}
+              className="mt-1 rounded-chip px-2 py-0.5 text-caption text-muted hover:text-error"
+            >
+              取消
+            </button>
           </div>
         ))}
 

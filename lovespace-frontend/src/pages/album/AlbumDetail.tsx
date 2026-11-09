@@ -254,8 +254,8 @@ export default function AlbumDetail() {
               if (file.size > 50 * 1024 * 1024) return '单张照片不超过 50MB'
               return null
             }}
-            upload={async (file) => {
-              const resp = await uploadAlbumPhotoAuto(albumId, file)
+            upload={async (file, options) => {
+              const resp = await uploadAlbumPhotoAuto(albumId, file, undefined, options)
               if (resp.code !== 0 || !resp.data) throw new Error(resp.message || '上传失败')
               return resp.data.imageUrl
             }}

@@ -211,7 +211,9 @@ function TimelineFormBody({
             value={media}
             onChange={setMedia}
             maxCount={9}
-            upload={(file) => uploadTimelineMediaAuto(file, MEDIA_CHUNK_THRESHOLD_BYTES)}
+            upload={(file, options) =>
+              uploadTimelineMediaAuto(file, MEDIA_CHUNK_THRESHOLD_BYTES, options)
+            }
             validate={validateTimelineUploadFile}
             hint="图片单张 ≤20MB，视频 ≤100MB；大于 4MB 自动分片上传"
           />
