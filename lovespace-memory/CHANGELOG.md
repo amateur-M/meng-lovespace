@@ -6,6 +6,22 @@
 
 ## 2026-11-09
 
+### 会话 E · 前端 V2 重构 P1 执行
+
+- [前端] **token 单一来源落地**：新增 `scripts/gen-tokens.mjs`，读 `lovespace-ui/变量信息.json` 生成 `src/design/tokens.css`（17 色 / 4 间距 / 5 圆角 / 6 字级 / 1 阴影的 CSS 变量）、`tokens.ts`（ECharts / 内联计算用）与 `design/README.md`；两个生成脚本末尾调用 Prettier API 格式化产物，保证 `gen:*` 后 lint 不新增告警。`tailwind.config.js` 的 `theme.extend` 全部映射到 CSS 变量（colors / spacing / borderRadius / fontSize / fontFamily / boxShadow），**不新增 screens**（D3）。
+- [决策] 记录**设计稿文案色值与 JSON 导出值相差 1 个色阶**（如 `#E4789B` vs `#E3789C`、`#FDF8F7` vs `#FCF7F7`）：按清单第 4 节以 `变量信息.json` 为唯一来源，Showcase 显示 JSON 值，差异写入 `design/README.md`。
+- [前端] **D1 图标零依赖**：新增 `scripts/extract-icons.mjs`，从 `lovespace-ui/index.html` 的 `data-name="图标 · *"` 节点与 `<path id="pN">` 定义抽取 13 个设计稿图标（含导航 9 项与 4 个快捷入口），按包围盒归一化为 24×24 `currentColor`，补 31 个语义几何图标，共 **44 个**生成到 `design/icons.ts`；`components/common/Icon.tsx` 统一渲染 fill / stroke 两种模式。
+- [前端] **D5 字体本地自托管**：`styles/fonts.css` 引入 Noto Sans SC `chinese-simplified` + Outfit `latin` 的 400/500/600/700 CSS；`index.html` 删除 Google Fonts preconnect/stylesheet、title 改「小满」、补 description。`theme-color` 由 `main.tsx` 从 `--ls-color-canvas` 运行时注入，避免 token 之外出现硬编码色值。
+- [决策] **字体实现口径微调（D5 结论不变）**：采用「按字重分离 + 中文/西文独立 family」而非 `@fontsource/noto-sans-sc/400.css` 的 101 个 unicode-range 分片（4 字重共 400+ 文件）。理由：控制产物与首屏请求数（8 个 woff2 + 8 个冗余 woff 由 Fontsource CSS 同时声明两种格式），浏览器只下载实际使用字重；`font-display: swap` 由 Fontsource 保证。README 补两款字体的 **OFL-1.1** 许可声明。
+- [前端] **第 5 节 P1 自建组件全部落地**：`components/ui/` 22 个文件（Button / Input / InputNumber / Textarea / Select / DatePicker / Switch / Form / Field / Modal / Dialog / Toast / Spinner / EmptyState / Card / Typography / Space / Tag / Avatar / Badge / Progress / index），`common/` 5 个（Icon / ToastHost / ConfirmDialog / AsyncBoundary / SurfaceCard），`hooks/useForm.ts`（约 140 行，required / pattern / min / max / 自定义 validator / 四态 / 重置），`lib/cx.ts` 与 `lib/date.ts`（dayjs 格式化）。全部 44px 热区、`focus-visible`、`aria-*`、disabled / loading 态；`antd message` → `useToast()`、`Modal.confirm` → `useConfirm()` Promise。
+- [前端] `app/providers.tsx` 在 `QueryClientProvider` 之外装配 `ToastProvider` + `ConfirmProvider`；`main.tsx` 临时接线 `/showcase` 渲染 `components/ui/_showcase.tsx`（P2 路由改造时收敛）。
+- [前端] `eslint.config.js` 增加 `no-restricted-imports` 禁用 antd / `@ant-design/*` / 图标库 / 表单库 / 日历库；**渐进启用口径**：规则先作用于新增 V2 目录（design / components/ui / common / layout / feature / app / hooks / lib / styles）并设为 error，存量 `pages/` 与 `components/` 顶层 53 个文件仍在 P3–P6 清零后全局启用，避免 lint 长期红灯。新增 `scripts/check-hardcoded-colors.mjs`（`npm run check:colors`，按相对 `main` 的新增行 + 新文件全文检查 hex / rgba）。
+- [门禁] **P1 全通过**：`npm run build` 通过（17.95s，JS 2,735.47 kB / CSS 71.26 kB，字体本地输出）、`npm run lint` 0 error / 15 个既有 warning（**无新增**）、`check:colors` 新增硬编码色值 **0**、`grep` src 内图标/表单/校验库 import **0**、73 端点 diff **0**、HTML 与 CSS 产物中 `fonts.googleapis.com` / `fonts.gstatic.com` 命中 **0**、`main` 仍为 `c4283b5`。`package.json` / lock 中 `antd` 与 `cssinjs` 按 P0 口径保留至 P6。
+- [门禁] **Showcase 对照 `00 设计系统规范`**：启动 Vite 并用系统 Edge 无头在 1440 视口截图核验，色板 / 字阶 / 主次按钮 / 输入框 / 状态标签五项逐项可见且正常，图标网格 44 个、表单（含原生 date/datetime-local）、四态区块均渲染正确；修复头部 `Tag` 被 flex 拉伸成整行宽条的布局瑕疵。截图留档于工作区外 `D:/Projects/myself-projects/.meng-lovespace-showcase-p1-6000.png`（未入 Git）。
+- [结构] P1 两次代码提交：`028851e`（tokens / 图标生成器、D5 字体、配置、脚本、README）、`d129510`（自建组件、useForm、Showcase、Provider 装配）；文档写回为第三次提交，均**仅 commit、未 push**。
+- [环境] 本机存在 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量，直连 `127.0.0.1` 会返回 502；本地验收须用 `curl --noproxy '*' http://localhost:5173/showcase`（Vite 默认只监听 localhost / IPv6），Edge 无头需加 `--no-proxy-server`。临时产物（截图、裁剪 HTML、Edge user-data-dir）均在工作区外，可自行清理。
+- [文档] `decisions.md` 未改动：本次**无 D1–D6 决策变更**；字体分片与 ESLint 渐进启用属实现口径，已在 CHANGELOG 与清单第 1.2 节记录。
+
 ### 会话 D · 前端 V2 重构 P0 执行
 
 - [结构] 在根目录父仓库创建 `refactor/ui-v2` 分支；`main` 保持 `c4283b5` 未改动，作为回滚基线。

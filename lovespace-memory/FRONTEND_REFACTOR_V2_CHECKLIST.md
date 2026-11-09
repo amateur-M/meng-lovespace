@@ -1,7 +1,7 @@
 # LoveSpace 前端 V2 重构 · 逐文件任务清单（终版）
 
 > 版本：**终版 v1.0** — D1–D6 已全部确认并同步至全文（2026-11-09 18:25 定稿）
-> 状态：**P0 已执行**（2026-11-09；分支 `refactor/ui-v2`，提交 `e77170f` / `b031660`）；P1–P6 待执行
+> 状态：**P0 / P1 已执行**（2026-11-09；分支 `refactor/ui-v2`，P0 `e77170f` / `b031660`，P1 `028851e` / `d129510`）；P2–P6 待执行
 > 基线：根目录 `meng-lovespace` @ `main`（`c4283b5`；前端源码内容同 `0d92c2d`）下的 `lovespace-frontend/`，120 个文件，`src` 12,661 行 / 57 个 `.tsx`
 > 设计基准：`lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json`
 
@@ -59,6 +59,28 @@
 - 实装版本：`@tanstack/react-query` 5.107.1、`@fontsource/noto-sans-sc` 5.3.1、`@fontsource/outfit` 5.3.0；新 lock 仅新增 54 行（4 个包条目，来源 `registry.npmjs.org`），原有 391 条 resolved 未改写。
 - P0 门禁复核：`npm run build` 通过（23.22s）、`npm run lint` 0 error / 15 个既有 warning、73 个端点字符串 diff 0（改造前后各 73）、`main` 仍为 `c4283b5`。
 - 提交：`e77170f`（依赖 + Query 装配）、`b031660`（`services/` + `types/` 契约冻结，含 `message.ts` 抽取与 `Chat.tsx` 收回直连）；文档写回为第三次提交，均仅 commit、未 push。
+
+### 1.2 P1 实测与执行口径（2026-11-09）
+
+**P1 门禁实测**
+
+| 项 | 结果 |
+|---|---|
+| `npm run build` | **通过**（17.95s；`tsc -b` 无错误；JS 2,735.47 kB / CSS 71.26 kB；16 个本地字体文件输出；仅 chunk >500 kB 警告） |
+| `npm run lint` | **通过**（0 error / 15 个既有 prettier warning，**无新增**；新文件统一由 Prettier 格式化，生成脚本内置 Prettier API） |
+| `npm run check:colors` | **通过**（相对 `main`：13 个改动文件的新增行 + 33 个新文件，新增 hex / rgba **0** 处） |
+| D1 图标 | `design/icons.ts` **44 个**（13 个设计稿抽取 + 31 个几何占位）；导航 9 项来自画板 path；`grep` src 内图标库 import = 0 |
+| D5 字体 | `index.html` 与 CSS 产物中 `fonts.googleapis.com` / `fonts.gstatic.com` 命中 **0**；`font-display: swap` 由 Fontsource 保证；README 含 OFL-1.1 |
+| 契约回归 | 73 个唯一端点 diff **0**（P1 未触碰 `services/` / `types/`）；`main` 仍为 `c4283b5` |
+| Showcase | `/showcase` 1440 视口截图核验通过：色板 / 字阶 / 主次按钮 / 输入框 / 状态标签五项可见且正确，44 图标、表单、四态区块渲染正常 |
+
+**P1 实现口径（非 D1–D6 决策变更）**
+
+- **D5 字体分片**：采用 `@fontsource/noto-sans-sc/chinese-simplified-{400,500,600,700}.css` + `@fontsource/outfit/latin-{400,500,600,700}.css`，按字重分离、中文/西文独立 family，而非单字重 101 个 `unicode-range` 分片的 `400.css`（4 字重共 400+ 文件）。理由：把产物与首屏请求数控制在 8 个 woff2 内，浏览器只下载实际使用字重。Fontsource CSS 同时声明 woff + woff2，故 `dist/` 另有 8 个冗余 woff（浏览器不会请求），可在 P6 按需瘦身。
+- **零硬编码色值**：阴影 `0 8 32 rgba(196,125,148,0.10)` 来自 `00 规范` 文案、JSON 未导出，固定写在生成器中并以 `--ls-shadow-card` / `shadows.card` 暴露；`index.html` 的 `theme-color` 由 `main.tsx` 从 `--ls-color-canvas` 运行时注入。设计稿文案色值与 JSON 差 1 个色阶，一律以 JSON 为准（见 `design/README.md`）。
+- **ESLint 渐进启用**：`no-restricted-imports`（antd / `@ant-design/*` / 图标库 / 表单库 / 日历库）为 `error`，但先作用于新增 V2 目录（design / components/ui / common / layout / feature / app / hooks / lib / styles）；存量 `pages/` 与 `components/` 顶层 53 个文件仍在 P3–P6 清零，**P6 提升为全局**，避免 lint 长期红灯。
+- **P1 未覆盖项**：13 个表单迁移（P3）、页面 `useQuery` 迁移（P3）、`app/router.tsx` / `ErrorBoundary.tsx` / 布局壳 / `lib/{ws,sse,upload,format,env}.ts` / 领域 types / 单测（P2–P6）；`/showcase` 目前由 `main.tsx` 条件渲染，P2 收敛进路由表。
+- 提交：`028851e`（tokens / 图标生成器、D5 字体、配置、脚本、README）、`d129510`（自建组件、useForm、Showcase、Provider 装配）；文档写回为第三次提交，均仅 commit、未 push。
 
 ---
 
@@ -144,8 +166,8 @@ lovespace-frontend/
 | 阴影 | `0 8 32 rgba(196,125,148,0.10)`（仅此一处允许 rgba） |
 | 规范 | WCAG AA 4.5:1、交互热区 ≥44px、每屏一个主任务一个主按钮、加载/空/错误/成功四态可见 |
 
-- [ ] `eslint.config.js` 增加 `no-restricted-imports` 禁止 `antd` / `@ant-design/*` / 图标库 / 表单库，并用自定义规则或 lint 脚本检查硬编码色值。
-- [ ] 设计稿 `00 设计系统规范` 作为视觉验收基准：色板、字阶、主/次按钮、输入框、状态标签五项逐项比对。
+- [x] `eslint.config.js` 增加 `no-restricted-imports` 禁止 `antd` / `@ant-design/*` / 图标库 / 表单库 / 日历库（P1 先作用于新增 V2 目录，P6 全局），并用 `scripts/check-hardcoded-colors.mjs`（`npm run check:colors`）检查硬编码色值；见第 1.2 节。
+- [x] 设计稿 `00 设计系统规范` 作为视觉验收基准：色板、字阶、主/次按钮、输入框、状态标签五项已在 `/showcase` 对照并通过 1440 视口截图核验（第 1.2 节）。
 
 ---
 
@@ -159,10 +181,10 @@ lovespace-frontend/
 | P2（页面需要） | `Table` `Pagination` `DatePicker` `Dropdown` `Tabs` `Switch` `Popconfirm` `Alert` `Descriptions` `Result` `Textarea` `Radio` `Progress` `Tooltip` | Table 9、DatePicker 12、Select 8、Dropdown 6、Pagination 3、Tabs 3、Switch 2、Popconfirm 2、Result 2、Descriptions 2、Radio 1、Tooltip 1、Progress 1 | 表单与 admin 页 |
 | P3（可降级） | `Upload` `Image` `Drawer` `FloatButton` `List` `Menu` `Layout` `Row/Col` `Statistic` `Divider` `Collapse` `Segmented` `Skeleton` | Upload 3、Image 2、Drawer 1、FloatButton 4、List 3、Menu 1、Statistic 1、Divider 1、Collapse 1 | 可用原生元素 + Tailwind 简化替代 |
 
-- [ ] 全部组件遵循：44px 最小热区、`focus-visible` 可见焦点、`aria-*` 语义、受控/非受控一致、`disabled`/`loading` 态齐备。
-- [ ] **D1 定稿**：图标零依赖，全部由 `design/icons.ts` + `components/common/Icon.tsx` 提供，单色 `currentColor`，禁止引入图标库。
-- [ ] **D6 定稿**：`useForm` + `Form`/`Field` 自建校验（约 100–150 行）；日期采用原生 `input[type=date]` / `datetime-local` 的 Tailwind 包装，**不实现自定义日历面板**；`dayjs` 保留用于格式化（25 处引用）。
-- [ ] **D2 定稿**：列表 loading/empty/error 四态由 `AsyncBoundary` 统一消费 `useQuery` 状态，组件层不自行管理服务端数据。
+- [x] 全部组件遵循：44px 最小热区、`focus-visible` 可见焦点、`aria-*` 语义、受控/非受控一致、`disabled` / `loading` 态齐备（展示类组件如 Tag / Avatar / Typography 无禁用与加载语义；全量 a11y 复核在 P6）。
+- [x] **D1 定稿**：图标零依赖，全部由 `design/icons.ts` + `components/common/Icon.tsx` 提供（44 个），单色 `currentColor`，禁止引入图标库。
+- [x] **D6 定稿**：`useForm` + `Form` / `Field` 自建校验（约 140 行）；日期采用原生 `input[type=date]` / `datetime-local` 的 Tailwind 包装，**不实现自定义日历面板**；`dayjs` 保留用于格式化。组件层已落地，13 个表单迁移属 P3。
+- [x] **D2 定稿**：列表 loading/empty/error/success 四态由 `common/AsyncBoundary` 统一消费 `useQuery` 风格状态；页面迁移至 Query 属 P3，WS/SSE 写缓存属 P4。
 
 ---
 
@@ -334,19 +356,19 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 
 ### 6.12 新增文件（不计入 120）
 
-- [ ] `src/design/tokens.css` / `tokens.ts` / `README.md`，以及**必建**的 `scripts/gen-tokens.mjs`（读取 `lovespace-ui/变量信息.json` 生成前两者，禁止手工复制色值）。
-- [ ] **D1**：`src/design/icons.ts`（约 30 个 24×24 `currentColor` path）、`src/components/common/Icon.tsx`、`scripts/extract-icons.mjs`（从 UI 设计稿 `index.html` 抽取并按 `data-name="图标 · *"` 归类）。
-- [ ] **D2**：`src/lib/queryClient.ts`（`gcTime`/`staleTime: 30s`/`retry: 1`）、`src/lib/queryKeys.ts`（集中 key 工厂）、`src/hooks/useAsyncList.ts`。
-- [ ] **D5**：`src/styles/fonts.css`（或在 `index.css` 内 import Fontsource 400/500/600/700 CSS），README 补 OFL-1.1 许可声明。
-- [ ] **D6**：`src/hooks/useForm.ts`、`src/components/ui/Form.tsx` / `Field.tsx` / `DatePicker.tsx`（原生 date/datetime-local 包装）+ 校验单测。
-- [ ] `src/app/router.tsx` / `providers.tsx` / `ErrorBoundary.tsx`。
-- [ ] `src/components/ui/*` — 第 5 节全部组件 + 单测/示例页（`_showcase.tsx` 供视觉验收）。
-- [ ] `src/components/layout/{AppShell,Sidebar,Topbar,PageHeader,AdminShell,AuthShell}.tsx`。
-- [ ] `src/components/common/{AsyncBoundary,SurfaceCard,ConfirmDialog,MediaUploader,MediaGallery,ToastHost}.tsx`。
-- [ ] `src/lib/{ws,sse,upload,format,env}.ts` + `src/hooks/{useChatSocket,useSseChat,useAdminList}.ts`。
-- [ ] `src/services/message.ts`，`src/types/{plan,loveQa,album,timeline,chat}.ts`。
-- [ ] `.env.example`（`VITE_API_BASE_URL=`、`VITE_SESSION_DISTRIBUTED=false`）。
-- [ ] `README.md` 重写 + 冒烟测试（`useForm` 校验、queryKeys、13 个表单提交、Query 失效）。
+- [x] `src/design/tokens.css` / `tokens.ts` / `README.md`，以及**必建**的 `scripts/gen-tokens.mjs`（读取 `lovespace-ui/变量信息.json` 生成前两者，禁止手工复制色值）。
+- [x] **D1**：`src/design/icons.ts`（**44 个** 24×24 `currentColor` path）、`src/components/common/Icon.tsx`、`scripts/extract-icons.mjs`（从 UI 设计稿 `index.html` 抽取并按 `data-name="图标 · *"` 归类）。
+- [ ] **D2**：`src/lib/queryClient.ts` / `queryKeys.ts` 已于 **P0** 建立；`src/hooks/useAsyncList.ts` 待 P3 页面迁移时补齐。
+- [x] **D5**：`src/styles/fonts.css` 引入 Fontsource 400/500/600/700 CSS，README 补 OFL-1.1 许可声明。
+- [x] **D6**：`src/hooks/useForm.ts`、`src/components/ui/Form.tsx` / `Field.tsx` / `DatePicker.tsx`（原生 date/datetime-local 包装）+ `Switch.tsx`；校验单测待 P6（清单第 10 节）。
+- [ ] `src/app/router.tsx` / `ErrorBoundary.tsx` 待 P2；`providers.tsx` 已于 P0 建立、P1 扩展 Toast / Confirm。
+- [x] `src/components/ui/*` — 第 5 节 P1 全部 22 个组件 + `_showcase.tsx` 视觉验收页；单测待 P6。
+- [ ] `src/components/layout/{AppShell,Sidebar,Topbar,PageHeader,AdminShell,AuthShell}.tsx` — **P2**。
+- [ ] `src/components/common/{AsyncBoundary,SurfaceCard,ConfirmDialog,ToastHost}.tsx` 已于 P1 建立；`MediaUploader` / `MediaGallery` 待 P3–P4。
+- [ ] `src/lib/{ws,sse,upload,format,env}.ts` + `src/hooks/{useChatSocket,useSseChat,useAdminList}.ts` — P2 / P4 / P5。
+- [ ] `src/services/message.ts` 已于 **P0** 建立；`src/types/{plan,loveQa,album,timeline,chat}.ts` 待 P3–P5。
+- [x] `.env.example`（`VITE_API_BASE_URL=`、`VITE_SESSION_DISTRIBUTED=false`）。
+- [ ] `README.md` 已于 P1 重写；冒烟测试（`useForm` 校验、queryKeys、13 个表单提交、Query 失效）待 P3 / P6。
 
 ---
 
@@ -361,6 +383,8 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 | **P4** | 复杂页 09 + WS/SSE 缓存同步（D2）+ 分片上传修复 | 6.10 AILoveQA、6.5 loveQa/media | SSE 流式增量写缓存、WS 重连（含卸载清理与 `setQueryData`）、上传取消/重试/续传 key 清理均验证 |
 | **P5** | admin 11 页 + `/emotion`（D4 无设计稿） | 6.11/6.10 | CRUD 10/10 功能回归；`AdminCrudPage` 覆盖 10 页；ECharts 色值 token 化；不纳入画板视觉验收 |
 | **P6** | 清理、lazy 分包、a11y、测试、文档、删除 antd | 6.1/6.2/6.4 | 第 10 节全部通过 |
+
+> **阶段状态（2026-11-09）**：P0 ✅ 已完成（实测见第 1.1 节）· P1 ✅ 已完成（实测见第 1.2 节）· **P2 下一步** · P3–P6 未开始。
 
 ---
 
@@ -415,10 +439,11 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 
 ## 9. 风险与回滚
 
-- **antd 移除面广**：53 个文件含 antd 相关 import、40 个组件符号、22 个文件隐式依赖 `@ant-design/icons`。P1 未完成时不得开始批量改页面，否则会出现编译长期红灯。
+- **antd 移除面广**：53 个文件含 antd 相关 import、40 个组件符号、22 个文件隐式依赖 `@ant-design/icons`。**P1 组件层已完成，P2 起可开始逐页替换**；但物理移除依赖仍列在 P6（第 1.1 节口径）。
 - **R-D2（新增）**：Query 缓存与 WS/SSE 实时通道需显式同步；若 `setQueryData` 与 `invalidateQueries` 混用不当，会出现聊天/问答消息重复或丢失。P4 单列专项验证；不引入 devtools 时靠单测 + 手工回归补偿。
 - **R-D3（新增）**：现有 6 档响应式导航能力在 V2 被移除，属功能性退化。若移动端为硬性需求，须在 P2 前补设计稿并修订 D3，否则窄屏仅保证「不塌陷」。
-- **R-D5（新增）**：Noto Sans SC 分片较多，需限制字重数量并检查首屏字体请求数；`font-display: swap` 可能带来字形回退闪烁。
+- **R-D5（新增）**：Noto Sans SC 分片较多，需限制字重数量并检查首屏字体请求数；`font-display: swap` 可能带来字形回退闪烁。**P1 实测**：改用按字重分离（8 个 woff2）规避 400+ 分片；`dist/` 另有 8 个冗余 woff（Fontsource CSS 双格式声明，浏览器不请求），P6 可瘦身。
+- **P1 执行口径补充**：`no-restricted-imports` 目前只覆盖新增 V2 目录，存量 53 个文件在 P3–P6 清零后才提升为全局；`/showcase` 由 `main.tsx` 条件渲染，P2 必须收敛进 `app/router.tsx`；Showcase 的 Toast / Dialog / Confirm 交互为静态截图验收，命令式点击回归在 P3 页面迁移时补做。
 - **R-D6（新增）**：自建 `useForm` 无第三方校验生态，字段规则必须单测覆盖；原生日期控件外观跨浏览器不一致，仅保证功能与外层样式统一。
 - **R-D1（新增）**：设计稿图标为组合 SVG（含 clipPath/渐变），抽取归一化需人工筛选，若 P1 时间不足，允许低频图标几何占位，但导航 9 项不得缺失。
 - **契约漂移**：`services/` 在 P0 冻结；UI 重写期若发现字段不匹配，记录到本文件「契约疑点」而非就地改解析。
@@ -432,14 +457,14 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 ## 10. 全局验收清单
 
 - [ ] 13 个画板逐页视觉对照通过（`00` 规范 + `01`~`12`），截图留档；`1440×960` 与 `1280` 双档截图齐备（D3）。
-- [ ] `npm run build`、`npm run lint`、`npm run typecheck` 全部通过；旧依赖基线结果已回填第 1.1 节（P0 已通过 build / lint；`typecheck` 脚本待 P6 补齐）。
+- [ ] `npm run build`、`npm run lint`、`npm run typecheck` 全部通过；旧依赖基线结果已回填第 1.1 节（P0 / P1 均已通过 build / lint；`typecheck` 脚本待 P6 补齐）。
 - [ ] `package.json` 与 `package-lock.json` 与第 0.1 节完全一致：无 `antd` / `@ant-design/*` / 图标库 / 表单库 / 日历库；仅新增 `@tanstack/react-query` 与两个 Fontsource 包。
-- [ ] 全项目 `grep -r "antd" src` 结果为 0；全项目硬编码 hex / rgba 仅存在于 `design/tokens.css` 与 `design/tokens.ts`。
-- [ ] **D1**：`grep -r "lucide\|@icon" src` = 0；导航 9 项图标与画板一致；图标随 `text-*` 变色；`design/icons.ts` 覆盖 ≥30 个语义图标。
-- [ ] **D2**：服务端列表 `useState` 缓存为 0；`queryKeys.ts` 为唯一 key 来源；401 清缓存、焦点重取、离线重试、WS/SSE `setQueryData` 均验证；无散落字符串 key。
+- [ ] 全项目 `grep -r "antd" src` 结果为 0；全项目硬编码 hex / rgba 仅存在于 `design/tokens.css` 与 `design/tokens.ts`（**P1 已验证新增 0 处**，存量 23 处 ECharts hex 等留待 P5 清理）。
+- [x] **D1**：`grep -r "lucide\|@icon" src` 源码 import = 0（仅 ESLint 禁用名单含字样）；导航 9 项图标来自画板 path；图标随 `text-*` 变色；`design/icons.ts` 覆盖 **44** 个语义图标（≥30）。
+- [ ] **D2**：服务端列表 `useState` 缓存为 0；`queryKeys.ts` 为唯一 key 来源；401 清缓存、焦点重取、离线重试、WS/SSE `setQueryData` 均验证；无散落字符串 key。（P0 已建 Query 装配与 401 清缓存；页面迁移属 P3、实时通道属 P4）
 - [ ] **D3**：≥1280 布局无塌陷；<1280 可横向滚动；`tailwind.config.js` 无新增 `screens`。
 - [ ] **D4**：admin CRUD 10/10 功能回归 + `/emotion` 图表渲染通过；不设 `/legacy/*`；ECharts 色值全部来自 tokens。
-- [ ] **D5**：DevTools Network 无 `fonts.googleapis.com` / `fonts.gstatic.com` 请求；字体本地加载、`font-display: swap` 生效；README 含 OFL-1.1 声明。
+- [x] **D5**：DevTools Network 无 `fonts.googleapis.com` / `fonts.gstatic.com` 请求（静态产物命中 0）；字体本地加载、`font-display: swap` 生效；README 含 OFL-1.1 声明。
 - [ ] **D6**：13 个表单提交 / 校验 / 错误态回归通过；`useForm` 单测覆盖 required、手机号、邮箱、密码、日期区间、金额；Chrome/Edge 日期控件可用。
 - [ ] 73 个端点回归冒烟通过（登录 → 首页 → 时间轴 → 相册 → 聊天 → 计划 → 纪念日 → AI → 个人中心 → admin）。
 - [ ] WebSocket 卸载后无悬挂连接；SSE 超时有 AbortController；上传失败不残留 localStorage key。
