@@ -1,0 +1,17 @@
+/* D5：字体本地自托管，由 Vite 打包为带指纹的 woff2，font-display: swap。
+ * 只引入 400 / 500 / 600 / 700 四个字重（清单 D5 / R-D5）。
+ *
+ * 实现口径：Noto Sans SC 用 chinese-simplified 子集（按字重分文件），西文/数字用
+ * Outfit latin 子集并作为独立 font-family（.font-numeral）。相比 @fontsource 的
+ * 400.css（单字重 101 个 unicode-range 分片、4 字重共 400+ 个文件），按字重分离
+ * 可把构建产物与首屏请求数控制在 8 个文件内，同时保持按需加载：浏览器只下载
+ * 实际使用到的字重。
+ */
+@import '@fontsource/noto-sans-sc/chinese-simplified-400.css';
+@import '@fontsource/noto-sans-sc/chinese-simplified-500.css';
+@import '@fontsource/noto-sans-sc/chinese-simplified-600.css';
+@import '@fontsource/noto-sans-sc/chinese-simplified-700.css';
+@import '@fontsource/outfit/latin-400.css';
+@import '@fontsource/outfit/latin-500.css';
+@import '@fontsource/outfit/latin-600.css';
+@import '@fontsource/outfit/latin-700.css';

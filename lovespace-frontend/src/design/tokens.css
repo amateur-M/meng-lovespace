@@ -1,0 +1,39 @@
+/* 由 scripts/gen-tokens.mjs 生成，请勿手工编辑。
+ * 唯一来源：lovespace-ui/变量信息.json
+ * 重新生成：npm run gen:tokens
+ */
+:root {
+  --ls-color-canvas: #fcf7f7;
+  --ls-color-surface: #ffffff;
+  --ls-color-soft-pink: #fff2f5;
+  --ls-color-brand-primary: #e3789c;
+  --ls-color-brand-deep: #c95980;
+  --ls-color-brand-light: #ffe8f0;
+  --ls-color-glow-pink: #ffdbe8;
+  --ls-color-glow-peach: #ffe8d6;
+  --ls-color-text-primary: #2e2629;
+  --ls-color-text-secondary: #8c7a82;
+  --ls-color-text-muted: #b5a6ab;
+  --ls-color-border-subtle: #f2e5e8;
+  --ls-color-accent-peach: #f2b082;
+  --ls-color-accent-sage: #8fb5a3;
+  --ls-color-success: #7aad94;
+  --ls-color-warning: #e3ab6b;
+  --ls-color-error: #d97070;
+  --ls-space-base: 8px;
+  --ls-space-card-gap: 24px;
+  --ls-space-section: 32px;
+  --ls-space-page: 48px;
+  --ls-radius-card: 24px;
+  --ls-radius-button: 50px;
+  --ls-radius-input: 16px;
+  --ls-radius-image: 20px;
+  --ls-radius-chip: 999px;
+  --ls-text-display: 32px;
+  --ls-text-page-title: 26px;
+  --ls-text-card-title: 18px;
+  --ls-text-body: 14px;
+  --ls-text-caption: 12px;
+  --ls-text-numeral: 44px;
+  --ls-shadow-card: 0 8 32 rgba(196, 125, 148, 0.1);
+}

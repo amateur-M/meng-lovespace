@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "gen:tokens": "node scripts/gen-tokens.mjs",
+    "gen:icons": "node scripts/extract-icons.mjs",
+    "check:colors": "node scripts/check-hardcoded-colors.mjs"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^1.24.0",
