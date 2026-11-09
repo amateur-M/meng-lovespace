@@ -1,308 +1,266 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  Button,
-  DatePicker,
-  Divider,
-  Empty,
-  FloatButton,
-  Modal,
-  Pagination,
-  Space,
-  Spin,
-  Typography,
-  message,
-} from 'antd'
-import type { Dayjs } from 'dayjs'
-import dayjs from 'dayjs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import TimelineForm from '../components/TimelineForm'
-import TimelineItem from '../components/TimelineItem'
-import type { LoveRecord, TimelineListRange } from '../services/timeline'
-import { deleteTimelineRecord, listTimelineRecords } from '../services/timeline'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Spinner } from '../components/ui/Spinner'
+import { Icon } from '../components/common/Icon'
+import { AsyncBoundary } from '../components/common/AsyncBoundary'
+import { useConfirm } from '../components/common/ConfirmDialog'
+import { useToast } from '../components/ui/Toast'
+import { TimelineItem } from '../components/feature/timeline/TimelineItem'
+import { TimelineForm } from '../components/feature/timeline/TimelineForm'
+import { useCoupleInfo } from '../hooks/useCouple'
+import { useTimelineRecords } from '../hooks/useTimeline'
+import { deleteTimelineRecord } from '../services/timeline'
+import type { LoveRecord } from '../services/timeline'
+import { queryKeys } from '../lib/queryKeys'
+import { unwrap } from '../lib/api'
+import { parseStringArray } from '../utils/timelineFields'
 import { useAuthStore } from '../stores/authStore'
-import { useCoupleStore } from '../stores/coupleStore'
+import { cx } from '../lib/cx'
 
 const PAGE_SIZE = 10
+type Filter = 'all' | 'photo' | 'text'
 
-function formatMonthTitle(ym: string) {
-  const [y, m] = ym.split('-').map(Number)
-  if (!y || !m) return ym
-  return `${y}年${m}月`
-}
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'photo', label: '照片' },
+  { key: 'text', label: '文字' },
+]
 
-function groupRecordsByMonth(records: LoveRecord[]): { month: string; items: LoveRecord[] }[] {
+function groupByMonth(records: LoveRecord[]) {
   const map = new Map<string, LoveRecord[]>()
-  for (const r of records) {
-    const key = r.recordDate.slice(0, 7)
-    if (!map.has(key)) map.set(key, [])
-    map.get(key)!.push(r)
+  for (const record of records) {
+    const key = (record.recordDate ?? '').slice(0, 7)
+    const list = map.get(key) ?? []
+    list.push(record)
+    map.set(key, list)
   }
   return [...map.entries()]
     .sort((a, b) => b[0].localeCompare(a[0]))
     .map(([month, items]) => ({
       month,
-      items: items.sort((a, b) => {
-        const d = b.recordDate.localeCompare(a.recordDate)
-        if (d !== 0) return d
-        return (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
-      }),
+      items: items.sort((a, b) => b.recordDate.localeCompare(a.recordDate)),
     }))
 }
 
+function monthTitle(ym: string) {
+  const [year, month] = ym.split('-').map(Number)
+  return year && month ? `${year} 年 ${month} 月` : ym
+}
+
+/** 画板 03 · 恋爱时间轴：按月分组 + 全部/照片/文字筛选 + 写新帖子 */
 export default function Timeline() {
-  const isAuthed = useAuthStore((s) => s.isAuthed)
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
   const me = useAuthStore((s) => s.user)
-  const fetchCoupleInfo = useCoupleStore((s) => s.fetchCoupleInfo)
-  const coupleLoading = useCoupleStore((s) => s.loading)
-  const coupleInfo = useCoupleStore((s) => s.info)
+  const { data: couple, isPending: couplePending } = useCoupleInfo()
+  const coupleId = couple?.bindingId ?? null
 
-  const [records, setRecords] = useState<LoveRecord[]>([])
   const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(false)
+  const [filter, setFilter] = useState<Filter>('all')
   const [formOpen, setFormOpen] = useState(false)
-  const [editingRecord, setEditingRecord] = useState<LoveRecord | null>(null)
+  const [editing, setEditing] = useState<LoveRecord | null>(null)
 
-  /** 记录日期区间；两端都选中方才筛选，清空为查看全部 */
-  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null)
+  const query = useTimelineRecords(coupleId, page, PAGE_SIZE)
 
-  const coupleId = coupleInfo?.bindingId ?? null
-
-  const listRange: TimelineListRange | undefined = useMemo(() => {
-    if (!dateRange?.[0] || !dateRange[1]) return undefined
-    return {
-      startDate: dateRange[0].format('YYYY-MM-DD'),
-      endDate: dateRange[1].format('YYYY-MM-DD'),
-    }
-  }, [dateRange])
-
+  // 首页「写一篇回忆」带 ?compose=1 进入时直接打开表单，并把参数清掉
   useEffect(() => {
-    if (!isAuthed) return
-    fetchCoupleInfo().catch(() => undefined)
-  }, [isAuthed, fetchCoupleInfo])
+    if (searchParams.get('compose') !== '1') return
+    setEditing(null)
+    setFormOpen(true)
+    navigate('/timeline', { replace: true })
+  }, [searchParams, navigate])
 
-  const loadPage = useCallback(
-    async (nextPage: number) => {
-      if (!coupleId) return
-      setLoading(true)
-      try {
-        const resp = await listTimelineRecords(coupleId, nextPage, PAGE_SIZE, listRange)
-        if (resp.code !== 0 || !resp.data) {
-          throw new Error(resp.message || '加载失败')
-        }
-        const { records: list, total: t, page: p } = resp.data
-        setTotal(t)
-        setPage(Number(p))
-        setRecords(list)
-      } catch (e) {
-        message.error(e instanceof Error ? e.message : '加载失败')
-      } finally {
-        setLoading(false)
-      }
+  const deleteMutation = useMutation({
+    mutationFn: async (record: LoveRecord) =>
+      unwrap(await deleteTimelineRecord(record.id), '删除失败'),
+    onSuccess: async () => {
+      toast.success('已删除')
+      await queryClient.invalidateQueries({ queryKey: queryKeys.timeline.all(coupleId ?? '') })
     },
-    [coupleId, listRange],
-  )
+    onError: (error) => toast.error(error instanceof Error ? error.message : '删除失败'),
+  })
 
-  const refresh = useCallback(async () => {
-    await loadPage(page)
-  }, [loadPage, page])
+  const filtered = useMemo(() => {
+    const records = query.data?.records ?? []
+    if (filter === 'photo') return records.filter((r) => parseStringArray(r.imagesJson).length > 0)
+    if (filter === 'text') return records.filter((r) => parseStringArray(r.imagesJson).length === 0)
+    return records
+  }, [filter, query.data])
 
-  useEffect(() => {
-    if (!coupleId) {
-      setRecords([])
-      setTotal(0)
-      setPage(1)
-      return
-    }
-    loadPage(1).catch(() => undefined)
-  }, [coupleId, listRange?.startDate, listRange?.endDate, loadPage])
+  const grouped = useMemo(() => groupByMonth(filtered), [filtered])
+  const total = query.data?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  const handlePageChange = (p: number) => {
-    loadPage(p).catch(() => undefined)
+  const authorName = (record: LoveRecord) =>
+    record.authorId === me?.id ? (me?.username ?? '我') : (couple?.partner?.username ?? 'TA')
+
+  const onDelete = async (record: LoveRecord) => {
+    const ok = await confirm({
+      title: '删除这篇回忆？',
+      content: '删除后无法恢复，相关的评论也会一起移除。',
+      confirmText: '删除',
+      danger: true,
+    })
+    if (ok) deleteMutation.mutate(record)
   }
 
-  const handleDelete = async (r: LoveRecord) => {
-    if (!coupleId) return
-    try {
-      const resp = await deleteTimelineRecord(r.id)
-      if (resp.code !== 0) {
-        throw new Error(resp.message || '删除失败')
-      }
-      message.success('已删除')
-      let targetPage = page
-      let data = await listTimelineRecords(coupleId, targetPage, PAGE_SIZE, listRange)
-      if (data.code !== 0 || !data.data) {
-        throw new Error(data.message || '刷新失败')
-      }
-      let { records: list, total: t } = data.data
-      if (list.length === 0 && targetPage > 1) {
-        targetPage -= 1
-        data = await listTimelineRecords(coupleId, targetPage, PAGE_SIZE, listRange)
-        if (data.code === 0 && data.data) {
-          list = data.data.records
-          t = data.data.total
-        }
-      }
-      setPage(targetPage)
-      setTotal(t)
-      setRecords(list)
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : '删除失败')
-    }
+  if (couplePending) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-body text-secondary">
+        <Spinner /> 正在加载时间轴…
+      </div>
+    )
   }
 
-  const openCreate = () => {
-    setEditingRecord(null)
-    setFormOpen(true)
+  if (!coupleId) {
+    return (
+      <Card padding="lg">
+        <EmptyState
+          icon="heart"
+          title="还没有绑定另一半"
+          description="绑定后才能一起记录回忆"
+          action={
+            <Link to="/couple">
+              <Button>去绑定</Button>
+            </Link>
+          }
+        />
+      </Card>
+    )
   }
-
-  const openEdit = (r: LoveRecord) => {
-    setEditingRecord(r)
-    setFormOpen(true)
-  }
-
-  const closeForm = () => {
-    setFormOpen(false)
-    setEditingRecord(null)
-  }
-
-  if (!isAuthed) {
-    return <Navigate to="/login" replace />
-  }
-
-  const grouped = groupRecordsByMonth(records)
 
   return (
-    <div className="relative pb-24">
-      {coupleLoading && !coupleInfo ? (
-        <div className="flex justify-center py-16">
-          <Spin />
+    <div className="flex flex-col gap-section pb-4">
+      <div className="flex items-center justify-between gap-6">
+        <div
+          role="tablist"
+          aria-label="回忆筛选"
+          className="flex gap-2 rounded-chip bg-softPink p-1"
+        >
+          {FILTERS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.key}
+              onClick={() => setFilter(item.key)}
+              className={cx(
+                'min-h-11 rounded-chip px-5 text-body transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                filter === item.key
+                  ? 'bg-surface font-medium text-brand-deep shadow-card'
+                  : 'text-secondary hover:text-ink',
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-      ) : null}
+        <Button
+          icon={<Icon name="writeMemory" size={18} />}
+          onClick={() => {
+            setEditing(null)
+            setFormOpen(true)
+          }}
+        >
+          写新帖子
+        </Button>
+      </div>
 
-      {!coupleId && !coupleLoading ? (
-        <div className="ls-surface py-12">
-          <Empty description="请先完成情侣绑定">
-            <Link to="/couple">
-              <Button type="primary">去情侣首页绑定</Button>
-            </Link>
-          </Empty>
-        </div>
-      ) : null}
-
-      {coupleId ? (
-        <>
-          {/* 日期与工具栏固定在上方，仅下方记录区滚动 */}
-          <div className="mb-3 flex h-[calc(100dvh-11.5rem)] min-h-[280px] flex-col gap-3 sm:h-[calc(100dvh-12rem)]">
-            <div className="shrink-0 rounded-xl border border-rose-200/80 bg-white/90 px-3 py-2.5 shadow-sm backdrop-blur-sm sm:px-4">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                <Typography.Text className="shrink-0 text-sm font-medium text-rose-900/85">
-                  记录日期
-                </Typography.Text>
-                <DatePicker.RangePicker
-                  value={dateRange}
-                  onChange={(v) => setDateRange(v)}
-                  allowEmpty={[true, true]}
-                  allowClear
-                  presets={[
-                    { label: '最近7天', value: [dayjs().subtract(6, 'day'), dayjs()] },
-                    { label: '最近30天', value: [dayjs().subtract(29, 'day'), dayjs()] },
-                    { label: '本月', value: [dayjs().startOf('month'), dayjs().endOf('month')] },
-                  ]}
-                  className="min-w-[240px] flex-1 sm:max-w-md"
-                />
+      <AsyncBoundary
+        query={query}
+        isEmpty={() => grouped.length === 0}
+        loadingText="正在翻开回忆…"
+        empty={
+          <Card padding="lg">
+            <EmptyState
+              icon="writeMemory"
+              title={filter === 'all' ? '还没有记录' : '本页没有符合条件的回忆'}
+              description="今天发生了什么？写下来就不会忘"
+              action={
                 <Button
-                  type="link"
-                  className="!px-0"
                   onClick={() => {
-                    setDateRange(null)
-                    message.info('已切换为全部时间')
+                    setEditing(null)
+                    setFormOpen(true)
                   }}
                 >
-                  全部时间
+                  写第一篇
                 </Button>
-                <Button
-                  icon={<ReloadOutlined />}
-                  onClick={() => refresh().catch(() => undefined)}
-                  loading={loading}
-                >
-                  刷新
-                </Button>
-              </div>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-rose-200/90 bg-rose-50/50 p-3 sm:p-4">
-              <div className="mb-2 flex justify-center">
-                {loading && records.length === 0 ? <Spin /> : null}
-              </div>
-              {grouped.length === 0 && !loading ? (
-                <Empty description="还没有记录，点击右下角记录今天吧" />
-              ) : (
-                <Space direction="vertical" size={16} className="w-full">
-                  {grouped.map(({ month, items }) => (
-                    <div key={month}>
-                      <Divider
-                        orientation="left"
-                        className="!mt-0 !border-rose-200 !text-rose-800/65"
-                      >
-                        {formatMonthTitle(month)}
-                      </Divider>
-                      <Space direction="vertical" size={12} className="w-full">
-                        {items.map((r) => (
-                          <TimelineItem
-                            key={r.id}
-                            record={r}
-                            currentUserId={me?.id}
-                            onEdit={openEdit}
-                            onDelete={handleDelete}
-                            onSocialMutated={() => loadPage(page).catch(() => undefined)}
-                          />
-                        ))}
-                      </Space>
-                    </div>
-                  ))}
-                </Space>
-              )}
-            </div>
-
-            {total > 0 ? (
-              <div className="shrink-0 flex justify-center border-t border-transparent pt-1">
-                <Pagination
-                  current={page}
-                  pageSize={PAGE_SIZE}
-                  total={total}
-                  onChange={handlePageChange}
-                  showSizeChanger={false}
-                  showTotal={(t) => `共 ${t} 条`}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          <FloatButton
-            icon={<PlusOutlined />}
-            type="primary"
-            tooltip="记录今天"
-            onClick={openCreate}
-          />
-          <Modal
-            title={editingRecord ? '编辑记录' : '记录今天'}
-            open={formOpen}
-            onCancel={closeForm}
-            footer={null}
-            destroyOnClose
-            width={560}
-          >
-            <TimelineForm
-              coupleId={coupleId}
-              open={formOpen}
-              editingRecord={editingRecord}
-              onClose={closeForm}
-              onSuccess={() => loadPage(page).catch(() => undefined)}
+              }
             />
-          </Modal>
-        </>
+          </Card>
+        }
+      >
+        <div className="flex flex-col gap-section">
+          {grouped.map(({ month, items }) => (
+            <section key={month} aria-label={monthTitle(month)}>
+              <div className="mb-4 flex items-center gap-4">
+                <h2 className="text-cardTitle text-ink">{monthTitle(month)}</h2>
+                <span className="h-px flex-1 bg-subtle" />
+                <span className="text-caption text-muted">{items.length} 条</span>
+              </div>
+              <ul className="flex flex-col gap-card">
+                {items.map((record) => (
+                  <li key={record.id}>
+                    <TimelineItem
+                      record={record}
+                      coupleId={coupleId}
+                      authorName={authorName(record)}
+                      onEdit={(target) => {
+                        setEditing(target)
+                        setFormOpen(true)
+                      }}
+                      onDelete={(target) => void onDelete(target)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </AsyncBoundary>
+
+      {total > PAGE_SIZE ? (
+        <div className="flex items-center justify-center gap-4">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((prev) => Math.max(1, prev - 1))}
+          >
+            上一页
+          </Button>
+          <span className="text-caption text-secondary">
+            第 {page} / {totalPages} 页 · 共 {total} 条
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
+          >
+            下一页
+          </Button>
+        </div>
+      ) : null}
+
+      {formOpen ? (
+        <TimelineForm
+          coupleId={coupleId}
+          open
+          editingRecord={editing}
+          onClose={() => {
+            setFormOpen(false)
+            setEditing(null)
+          }}
+        />
       ) : null}
     </div>
   )

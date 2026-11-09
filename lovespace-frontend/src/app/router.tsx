@@ -8,11 +8,11 @@ import { isAdminUser } from '../utils/adminRole'
 import { useAuthStore } from '../stores/authStore'
 import { ErrorBoundary } from './ErrorBoundary'
 import Home from '../pages/Home'
-import Login from '../pages/Login'
-import Register from '../pages/Register'
+import Auth from '../pages/Auth'
 import Profile from '../pages/Profile'
 import Timeline from '../pages/Timeline'
-import Album from '../pages/Album'
+import AlbumList from '../pages/album/AlbumList'
+import AlbumDetail from '../pages/album/AlbumDetail'
 import Chat from '../pages/Chat'
 import Plan from '../pages/Plan'
 import Memorial from '../pages/Memorial'
@@ -71,8 +71,8 @@ export function AppRouter() {
     <ErrorBoundary>
       <Routes>
         {/* 公开页 */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<Auth />} />
+        <Route path="/register" element={<Auth initialTab="register" />} />
         <Route path="/showcase" element={<Showcase />} />
 
         {/* 管理端 */}
@@ -108,7 +108,8 @@ export function AppRouter() {
           <Route index element={<Navigate to="/couple" replace />} />
           <Route path="/couple" element={<Home />} />
           <Route path="/timeline" element={<Timeline />} />
-          <Route path="/album" element={<Album />} />
+          <Route path="/album" element={<AlbumList />} />
+          <Route path="/album/:albumId" element={<AlbumDetail />} />
           <Route path="/chat" element={<Chat />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/memorial" element={<Memorial />} />

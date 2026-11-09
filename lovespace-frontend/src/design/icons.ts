@@ -67,6 +67,14 @@ export const icons = {
     mode: 'stroke',
     paths: ['M3.5 6h17v12h-17z', 'm4 7 8 6 8-6'],
   },
+  pin: {
+    viewBox: '0 0 24 24',
+    mode: 'stroke',
+    paths: [
+      'M12 21s6-6.2 6-11a6 6 0 1 0-12 0c0 4.8 6 11 6 11Z',
+      'M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+    ],
+  },
   profile: {
     viewBox: '0 0 24 24',
     mode: 'stroke',

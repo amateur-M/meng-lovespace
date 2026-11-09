@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import type { UpdateProfilePayload, User } from '../services/auth'
 import * as authApi from '../services/auth'
-
-const TOKEN_KEY = 'lovespace_token'
+import { clearToken, readToken, writeToken } from '../lib/token'
 
 type AuthState = {
   token: string | null
@@ -11,7 +10,7 @@ type AuthState = {
   /** 是否已从 localStorage / Session 完成恢复；未完成前勿根据 isAuthed 跳转登录页 */
   authHydrated: boolean
   hydrate: () => Promise<void>
-  login: (phone: string, password: string) => Promise<void>
+  login: (phone: string, password: string, remember?: boolean) => Promise<void>
   register: (phone: string, username: string, password: string) => Promise<void>
   fetchProfile: () => Promise<void>
   updateProfile: (payload: UpdateProfilePayload) => Promise<void>
@@ -26,7 +25,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   authHydrated: false,
   hydrate: async () => {
     try {
-      const token = localStorage.getItem(TOKEN_KEY)
+      const token = readToken()
       if (token) {
         set({ token, isAuthed: true, authHydrated: true })
         return
@@ -49,12 +48,12 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ authHydrated: true })
     }
   },
-  login: async (phone, password) => {
+  login: async (phone, password, remember = true) => {
     const resp = await authApi.login({ phone, password })
     if (resp.code !== 0) {
       throw new Error(resp.message || '登录失败')
     }
-    localStorage.setItem(TOKEN_KEY, resp.data.token)
+    writeToken(resp.data.token, remember)
     set({ token: resp.data.token, user: resp.data.user, isAuthed: true, authHydrated: true })
   },
   register: async (phone, username, password) => {
@@ -93,7 +92,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch {
       // ignore network errors on logout
     }
-    localStorage.removeItem(TOKEN_KEY)
+    clearToken()
     set({ token: null, user: null, isAuthed: false, authHydrated: true })
   },
 }))
