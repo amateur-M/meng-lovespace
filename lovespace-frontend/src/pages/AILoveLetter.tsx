@@ -1,246 +1,303 @@
-import { CopyOutlined, EditOutlined, HeartOutlined, SendOutlined } from '@ant-design/icons'
-import { Button, Card, Empty, Form, Input, Select, Spin, Typography, message } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import {
-  generateLoveLetter,
-  type LoveLetterLength,
-  type LoveLetterStyle,
-} from '../services/loveLetter'
-import { useAuthStore } from '../stores/authStore'
-import { useCoupleStore } from '../stores/coupleStore'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
+import { Textarea } from '../components/ui/Textarea'
+import { Spinner } from '../components/ui/Spinner'
+import { EmptyState } from '../components/ui/EmptyState'
+import { useToast } from '../components/ui/Toast'
+import { Icon } from '../components/common/Icon'
+import { useCoupleInfo } from '../hooks/useCouple'
+import { generateLoveLetter } from '../services/loveLetter'
+import type { LoveLetterLength, LoveLetterStyle } from '../services/loveLetter'
+import { createTimelineRecord, VISIBILITY_COUPLE } from '../services/timeline'
+import { queryKeys } from '../lib/queryKeys'
+import { unwrap } from '../lib/api'
+import { toInputDateValue } from '../lib/date'
+import { cx } from '../lib/cx'
 
-const { Title, Paragraph, Text } = Typography
-
-const STYLE_OPTIONS: { value: LoveLetterStyle; label: string }[] = [
-  { value: 'romantic', label: '浪漫（romantic）' },
-  { value: 'humorous', label: '幽默（humorous）' },
-  { value: 'sincere', label: '真挚（sincere）' },
+const STYLES: { value: LoveLetterStyle; label: string; hint: string }[] = [
+  { value: 'romantic', label: '深情告白', hint: '浓一点，把喜欢说满' },
+  { value: 'sincere', label: '温柔日常', hint: '平实、具体、像日常说话' },
+  { value: 'humorous', label: '俏皮可爱', hint: '轻松一点，带点玩笑' },
 ]
 
-const LENGTH_OPTIONS: { value: LoveLetterLength; label: string }[] = [
-  { value: 'short', label: '短篇（约200字）' },
-  { value: 'medium', label: '中篇（约400字）' },
-  { value: 'long', label: '长篇（约800字）' },
+const LENGTHS: { value: LoveLetterLength; label: string; hint: string }[] = [
+  { value: 'short', label: '短笺', hint: '约 200 字' },
+  { value: 'medium', label: '适中', hint: '约 400 字' },
+  { value: 'long', label: '长信', hint: '约 800 字' },
 ]
 
-type FormValues = {
-  style: LoveLetterStyle
-  length: LoveLetterLength
-  memories?: string
-}
+/** 画板 10 · AI 情书：三步选择 + 结果卡（复制 / 保存到时间轴） */
+export default function AILoveLetter() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const { data: couple, isPending } = useCoupleInfo()
+  const coupleId = couple?.bindingId ?? null
+  const partnerName = couple?.partner?.username
 
-export default function AILoveLetterPage() {
-  const isAuthed = useAuthStore((s) => s.isAuthed)
-  const fetchCoupleInfo = useCoupleStore((s) => s.fetchCoupleInfo)
-  const coupleLoading = useCoupleStore((s) => s.loading)
-  const coupleInfo = useCoupleStore((s) => s.info)
-  const coupleId = coupleInfo?.bindingId ?? null
-  const partnerName = coupleInfo?.partner?.username
-  const days = coupleInfo?.relationshipDays
-
-  const [form] = Form.useForm<FormValues>()
+  const [style, setStyle] = useState<LoveLetterStyle>('sincere')
+  const [length, setLength] = useState<LoveLetterLength>('medium')
+  const [memories, setMemories] = useState('')
   const [letter, setLetter] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [generatedAt, setGeneratedAt] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!isAuthed) return
-    fetchCoupleInfo().catch(() => undefined)
-  }, [isAuthed, fetchCoupleInfo])
-
-  useEffect(() => {
-    form.setFieldsValue({
-      style: 'romantic',
-      length: 'medium',
-      memories: undefined,
-    })
-  }, [form])
-
-  const onFinish = useCallback(
-    async (values: FormValues) => {
-      if (!coupleId) return
-      setSubmitting(true)
-      setLetter(null)
-      try {
-        const resp = await generateLoveLetter({
-          coupleId,
-          style: values.style,
-          length: values.length,
-          memories: values.memories?.trim() || undefined,
-        })
-        if (resp.code !== 0 || resp.data == null) {
-          throw new Error(resp.message || '生成失败')
-        }
-        setLetter(resp.data.content)
-        message.success('情书已生成')
-      } catch (e) {
-        message.error(e instanceof Error ? e.message : '生成失败')
-      } finally {
-        setSubmitting(false)
-      }
+  const generate = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await generateLoveLetter({
+          coupleId: coupleId!,
+          style,
+          length,
+          memories: memories.trim() || undefined,
+        }),
+        '生成失败',
+      ),
+    onSuccess: (data) => {
+      setLetter(data.content)
+      setGeneratedAt(new Date().toISOString())
+      toast.success('情书已生成')
     },
-    [coupleId],
-  )
+    onError: (error) => toast.error(error instanceof Error ? error.message : '生成失败'),
+  })
 
-  if (!isAuthed) {
-    return <Navigate to="/login" replace />
+  const saveToTimeline = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await createTimelineRecord({
+          coupleId: coupleId!,
+          recordDate: toInputDateValue(new Date()),
+          content: letter!,
+          mood: 'loved',
+          visibility: VISIBILITY_COUPLE,
+        }),
+        '保存失败',
+      ),
+    onSuccess: async () => {
+      toast.success('已保存到时间轴')
+      await queryClient.invalidateQueries({ queryKey: queryKeys.timeline.all(coupleId ?? '') })
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : '保存失败'),
+  })
+
+  const copy = async () => {
+    if (!letter) return
+    try {
+      await navigator.clipboard.writeText(letter)
+      toast.success('已复制到剪贴板')
+    } catch {
+      toast.error('复制失败，请手动选择文本')
+    }
+  }
+
+  if (isPending) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-body text-secondary">
+        <Spinner /> 正在准备信纸…
+      </div>
+    )
+  }
+
+  if (!coupleId) {
+    return (
+      <Card padding="lg">
+        <EmptyState
+          icon="heart"
+          title="还没有绑定另一半"
+          description="绑定后才能生成写给 TA 的信"
+          action={
+            <Link to="/couple">
+              <Button>去绑定</Button>
+            </Link>
+          }
+        />
+      </Card>
+    )
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <section
-        className="relative overflow-hidden rounded-3xl border border-rose-200/85 bg-gradient-to-br from-white via-rose-50/90 to-fuchsia-50/30 px-5 py-8 shadow-sm sm:px-8 sm:py-10"
-        aria-labelledby="love-letter-hero-title"
-      >
-        <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-rose-300/35 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 left-10 h-44 w-44 rounded-full bg-fuchsia-200/30 blur-3xl" />
-
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-rose-200/90 bg-white/80 px-3 py-1 text-xs font-medium text-rose-900/80 shadow-sm backdrop-blur-sm">
-              <EditOutlined className="text-rose-600" aria-hidden />
-              AI 情书
-            </div>
-            <Title
-              level={2}
-              id="love-letter-hero-title"
-              className="!mb-0 !text-2xl !font-semibold !tracking-tight !text-stone-900 sm:!text-3xl"
-            >
-              把心里话写成一封信
-            </Title>
-            <Paragraph className="!mb-0 ls-page-intro !text-[15px]">
-              使用双方昵称、恋爱天数与共同回忆（可补充文字；留空则自动摘取近一年时间轴记录），由通义千问按所选风格与篇幅生成情书正文。
-            </Paragraph>
-          </div>
-          {coupleId && partnerName != null && (
-            <div className="rounded-2xl border border-rose-200/80 bg-white/90 px-4 py-3 text-sm text-stone-700 shadow-sm">
-              <span className="text-stone-500">致 </span>
-              <Text strong className="text-rose-900">
-                {partnerName}
-              </Text>
-              {days != null ? <span className="text-stone-600"> · 已相恋 {days} 天</span> : null}
-            </div>
-          )}
+    <div className="flex flex-col gap-section pb-4">
+      <section className="relative overflow-hidden rounded-card border border-subtle bg-softPink p-section">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-chip bg-glowPink opacity-70 blur-3xl"
+        />
+        <div className="relative">
+          <p className="text-caption font-medium text-brand">AI 情书</p>
+          <h2 className="mt-2 text-pageTitle text-ink">把说不出口的话，写成一封信</h2>
+          <p className="mt-2 max-w-xl text-body leading-relaxed text-secondary">
+            选好语气和长短，再放进一段只属于你们的记忆，让 AI 写成信。
+          </p>
         </div>
       </section>
 
-      {coupleLoading ? (
-        <div className="flex min-h-[200px] items-center justify-center">
-          <Spin size="large" tip="加载情侣信息…" />
-        </div>
-      ) : !coupleId ? (
-        <Card className="ls-surface !border-dashed !border-rose-300/80 !bg-white/90">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="请先完成情侣绑定后再生成情书">
-            <Link
-              to="/couple"
-              className="ls-link inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-medium"
-            >
-              <HeartOutlined aria-hidden />
-              前往情侣首页
-            </Link>
-          </Empty>
-        </Card>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Card
-            className="ls-surface lg:col-span-5"
-            title={<span className="font-medium text-stone-900">生成设置</span>}
-          >
-            <Form<FormValues>
-              form={form}
-              layout="vertical"
-              onFinish={onFinish}
-              requiredMark={false}
-              className="max-w-md"
-            >
-              <Form.Item
-                label="风格"
-                name="style"
-                rules={[{ required: true, message: '请选择风格' }]}
-              >
-                <Select options={STYLE_OPTIONS} className="!rounded-xl" placeholder="选择文风" />
-              </Form.Item>
-              <Form.Item
-                label="篇幅"
-                name="length"
-                rules={[{ required: true, message: '请选择篇幅' }]}
-              >
-                <Select
-                  options={LENGTH_OPTIONS}
-                  className="!rounded-xl"
-                  placeholder="选择字数规模"
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start gap-section">
+        <Card padding="lg">
+          <Step index={1} title="选择风格">
+            <div className="grid grid-cols-3 gap-2">
+              {STYLES.map((item) => (
+                <ChoiceButton
+                  key={item.value}
+                  active={style === item.value}
+                  label={item.label}
+                  hint={item.hint}
+                  onClick={() => setStyle(item.value)}
                 />
-              </Form.Item>
-              <Form.Item label="共同回忆（可选）" name="memories">
-                <Input.TextArea
-                  rows={5}
-                  maxLength={8000}
-                  showCount
-                  placeholder="写下你们的故事、纪念日、小默契…留空则自动从恋爱时间轴摘取近期记录摘要"
-                  className="!rounded-xl"
-                />
-              </Form.Item>
-              <Form.Item className="!mb-0">
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={submitting}
-                  icon={<SendOutlined />}
-                  className="!h-11 !rounded-xl !border-rose-300/90 !bg-rose-600 !px-6 shadow-sm hover:!bg-rose-700"
-                >
-                  生成情书
-                </Button>
-              </Form.Item>
-            </Form>
-            <Paragraph type="secondary" className="!mb-0 !mt-3 text-xs leading-relaxed">
-              通义生成可能需要数十秒，请耐心等待。
-            </Paragraph>
-          </Card>
+              ))}
+            </div>
+          </Step>
 
-          <Card
-            className="ls-surface relative min-h-[320px] overflow-hidden lg:col-span-7"
-            title={<span className="font-medium text-stone-900">情书正文</span>}
-            extra={
-              letter ? (
-                <Button
-                  type="text"
-                  icon={<CopyOutlined />}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(letter)
-                      message.success('已复制到剪贴板')
-                    } catch {
-                      message.error('复制失败')
-                    }
-                  }}
-                  className="cursor-pointer text-rose-800"
-                >
-                  复制全文
-                </Button>
-              ) : null
-            }
+          <Step index={2} title="选择篇幅">
+            <div className="grid grid-cols-3 gap-2">
+              {LENGTHS.map((item) => (
+                <ChoiceButton
+                  key={item.value}
+                  active={length === item.value}
+                  label={item.label}
+                  hint={item.hint}
+                  onClick={() => setLength(item.value)}
+                />
+              ))}
+            </div>
+          </Step>
+
+          <Step index={3} title="放进一段共同记忆">
+            <Textarea
+              rows={5}
+              maxLength={1000}
+              value={memories}
+              onChange={(event) => setMemories(event.target.value)}
+              placeholder="比如：那天下大雨，我们挤在一把小伞下走回住处……"
+              aria-label="共同记忆"
+            />
+            <div className="mt-2 flex items-center gap-4 text-caption">
+              <Link to="/timeline" className="text-brand-deep hover:text-ink">
+                从时间轴找一段回忆
+              </Link>
+              <Link to="/album" className="text-brand-deep hover:text-ink">
+                从相册挑一张照片
+              </Link>
+            </div>
+            <p className="mt-2 text-caption text-muted">留空则由 AI 从最近的时间轴记录里摘取</p>
+          </Step>
+
+          <Button
+            block
+            size="lg"
+            className="mt-6"
+            loading={generate.isPending}
+            onClick={() => generate.mutate()}
+            icon={<Icon name="letter" size={18} />}
           >
-            {submitting && !letter ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 py-12">
-                <Spin size="large" />
-                <Text className="text-rose-900/75">正在执笔，请稍候…</Text>
+            生成情书
+          </Button>
+        </Card>
+
+        <Card padding="lg" className="min-h-[420px]">
+          {letter ? (
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-cardTitle text-ink">给{partnerName ?? 'TA'}的一封信</h3>
+                  <p className="mt-1 text-caption text-muted">
+                    {stylesLabel(style)} · {lengthsLabel(length)} ·{' '}
+                    {generatedAt ? new Date(generatedAt).toLocaleTimeString('zh-CN') : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => void copy()}>
+                    复制
+                  </Button>
+                </div>
               </div>
-            ) : letter ? (
-              <Typography>
-                <Paragraph className="!mb-0 whitespace-pre-wrap text-[15px] leading-[1.85] text-stone-800">
-                  {letter}
-                </Paragraph>
-              </Typography>
-            ) : (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="在左侧选好风格与篇幅后，点击生成即可在下方看到正文"
-                className="py-12"
-              />
-            )}
-          </Card>
-        </div>
-      )}
+
+              <div className="mt-5 rounded-input bg-softPink p-6">
+                <p className="whitespace-pre-wrap text-body leading-loose text-ink">{letter}</p>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <p className="text-caption text-muted">内容仅你们两人可见</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={saveToTimeline.isPending}
+                  onClick={() => saveToTimeline.mutate()}
+                >
+                  保存到时间轴
+                </Button>
+              </div>
+            </>
+          ) : (
+            <EmptyState
+              icon="letter"
+              title="信纸已经铺好了"
+              description="左边选好风格，点「生成情书」"
+              className="py-page"
+            />
+          )}
+        </Card>
+      </div>
     </div>
   )
+}
+
+function Step({
+  index,
+  title,
+  children,
+}: {
+  index: number
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="mb-6 last:mb-0">
+      <h3 className="mb-3 flex items-center gap-2 text-body font-medium text-ink">
+        <span className="flex h-6 w-6 items-center justify-center rounded-chip bg-brand-light text-caption text-brand-deep">
+          {index}
+        </span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+function ChoiceButton({
+  active,
+  label,
+  hint,
+  onClick,
+}: {
+  active: boolean
+  label: string
+  hint: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cx(
+        'flex min-h-16 flex-col justify-center gap-1 rounded-input border px-3 py-2 text-left transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+        active
+          ? 'border-brand bg-brand-light text-brand-deep'
+          : 'border-subtle bg-surface text-secondary hover:bg-softPink',
+      )}
+    >
+      <span className="text-body font-medium">{label}</span>
+      <span className="text-caption text-muted">{hint}</span>
+    </button>
+  )
+}
+
+function stylesLabel(value: LoveLetterStyle) {
+  return STYLES.find((item) => item.value === value)?.label ?? value
+}
+
+function lengthsLabel(value: LoveLetterLength) {
+  return LENGTHS.find((item) => item.value === value)?.label ?? value
 }

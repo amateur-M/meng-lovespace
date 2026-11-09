@@ -11,11 +11,12 @@ export function useMemorialList(coupleId: string | null) {
   })
 }
 
-export function useNextMemorial(coupleId: string | null) {
+export function useNextMemorial(coupleId: string | null, refetchIntervalMs?: number) {
   return useQuery({
     queryKey: queryKeys.memorial.next(coupleId ?? ''),
     queryFn: async () => unwrap(await getNextMemorial(coupleId!, true), '加载倒计时失败'),
     enabled: Boolean(coupleId),
+    refetchInterval: refetchIntervalMs,
   })
 }
 

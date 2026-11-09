@@ -49,6 +49,8 @@ export const queryKeys = {
   messages: {
     list: (coupleId: string, page: number, pageSize: number) =>
       ['messages', 'list', coupleId, page, pageSize] as const,
+    /** 会话流（useInfiniteQuery）：WS 增量直接写这个 key 的第一页 */
+    infinite: (coupleId: string) => ['messages', 'infinite', coupleId] as const,
   },
   inbox: {
     pendingCount: () => ['inbox', 'pendingCount'] as const,

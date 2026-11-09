@@ -1,347 +1,283 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, Collapse, Empty, FloatButton, List, Modal, Spin, Typography, message } from 'antd'
-import type { Dayjs } from 'dayjs'
-import dayjs from 'dayjs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import MemorialDayFormModal from '../components/MemorialDayFormModal'
-import MemorialPhotoWall from '../components/memorial/MemorialPhotoWall'
-import MemorialRomanticDecor from '../components/memorial/MemorialRomanticDecor'
-import { deleteMemorial, type MemorialDay } from '../services/memorial'
-import { useAuthStore } from '../stores/authStore'
-import { useCoupleStore } from '../stores/coupleStore'
-import { formatCountdown, remainingMsFromAnchor, useMemorialStore } from '../stores/memorialStore'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
+import { Tag } from '../components/ui/Tag'
+import { Spinner } from '../components/ui/Spinner'
+import { EmptyState } from '../components/ui/EmptyState'
+import { Icon } from '../components/common/Icon'
+import { AsyncBoundary } from '../components/common/AsyncBoundary'
+import { MediaGallery } from '../components/common/MediaGallery'
+import { useToast } from '../components/ui/Toast'
+import { useConfirm } from '../components/common/ConfirmDialog'
+import { MemorialForm } from '../components/feature/memorial/MemorialForm'
+import { useCoupleInfo } from '../hooks/useCouple'
+import { useMemorialList, useNextMemorial, useUpcomingMemorials } from '../hooks/useMemorial'
+import { useAlbums, useAlbumPhotos } from '../hooks/useAlbum'
+import { deleteMemorial, monthDayKey } from '../services/memorial'
+import type { MemorialDay } from '../services/memorial'
+import { queryKeys } from '../lib/queryKeys'
+import { unwrap } from '../lib/api'
+import { formatDate, formatShortDate } from '../lib/format'
 
-const { Text, Paragraph } = Typography
+/** 画板 08 · 情侣纪念日：倒计时 + 照片墙 + 所有纪念日 */
+export default function Memorial() {
+  const toast = useToast()
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
+  const { data: couple, isPending } = useCoupleInfo()
+  const coupleId = couple?.bindingId ?? null
 
-const POLL_NEXT_MS = 15_000
-const POLL_LIST_MS = 45_000
+  const listQuery = useMemorialList(coupleId)
+  const nextQuery = useNextMemorial(coupleId, 60_000)
+  const upcomingQuery = useUpcomingMemorials(coupleId)
 
-const BLESSING_LINES = [
-  '把平凡的日子过成节日，把心动藏进每一次倒数。',
-  '时间会慢慢走，但与你有关的日子，永远闪闪发亮。',
-  '愿每一次纪念日，都是温柔提醒：我们仍彼此选择。',
-  '在循环的年岁里，重复同一句喜欢，也很浪漫。',
-]
-
-function sortMemorials(items: MemorialDay[]): MemorialDay[] {
-  return [...items].sort((a, b) => a.memorialDate.localeCompare(b.memorialDate))
-}
-
-function blessingForCouple(coupleId: string): string {
-  let h = 0
-  for (let i = 0; i < coupleId.length; i++) h = (h * 31 + coupleId.charCodeAt(i)) >>> 0
-  return BLESSING_LINES[h % BLESSING_LINES.length]
-}
-
-function WavyTitleLine() {
-  return (
-    <svg
-      className="mx-auto mt-3 h-4 w-56 text-rose-400/85 sm:w-64"
-      viewBox="0 0 240 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden
-    >
-      <path
-        d="M4 10c18-8 38 8 56 0s38-8 56 0 38 8 56 0 38-8 56 0"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="opacity-90"
-      />
-    </svg>
-  )
-}
-
-export default function MemorialPage() {
-  const isAuthed = useAuthStore((s) => s.isAuthed)
-  const fetchCoupleInfo = useCoupleStore((s) => s.fetchCoupleInfo)
-  const coupleLoading = useCoupleStore((s) => s.loading)
-  const coupleInfo = useCoupleStore((s) => s.info)
-  const coupleId = coupleInfo?.bindingId ?? null
-
-  const items = useMemorialStore((s) => s.items)
-  const nextPayload = useMemorialStore((s) => s.nextPayload)
-  const countdownAnchor = useMemorialStore((s) => s.countdownAnchor)
-  const loadingList = useMemorialStore((s) => s.loadingList)
-  const loadingNext = useMemorialStore((s) => s.loadingNext)
-  const fetchList = useMemorialStore((s) => s.fetchList)
-  const fetchNext = useMemorialStore((s) => s.fetchNext)
-  const fetchUpcoming = useMemorialStore((s) => s.fetchUpcoming)
-  const invalidate = useMemorialStore((s) => s.invalidate)
-  const clearMemorial = useMemorialStore((s) => s.clear)
-
-  const [tick, setTick] = useState(0)
+  const albumsQuery = useAlbums(coupleId)
+  const firstAlbumId = albumsQuery.data?.[0]?.id ?? null
+  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 8)
 
   const [formOpen, setFormOpen] = useState(false)
-  const [formDefaultDate, setFormDefaultDate] = useState(() => dayjs())
-  const [formEditing, setFormEditing] = useState<MemorialDay | null>(null)
+  const [editing, setEditing] = useState<MemorialDay | null>(null)
 
-  const sortedItems = useMemo(() => sortMemorials(items), [items])
-
-  useEffect(() => {
-    if (!isAuthed) return
-    void fetchCoupleInfo().catch(() => undefined)
-  }, [isAuthed, fetchCoupleInfo])
-
-  useEffect(() => {
-    if (!coupleId) {
-      clearMemorial()
-      return
-    }
-    void fetchList(coupleId).catch(() => undefined)
-    void fetchNext(coupleId).catch(() => undefined)
-    void fetchUpcoming(coupleId).catch(() => undefined)
-  }, [coupleId, fetchList, fetchNext, fetchUpcoming, clearMemorial])
-
-  useEffect(() => {
-    if (!coupleId) return
-    const id = window.setInterval(() => {
-      void fetchNext(coupleId).catch(() => undefined)
-      void fetchUpcoming(coupleId).catch(() => undefined)
-    }, POLL_NEXT_MS)
-    return () => window.clearInterval(id)
-  }, [coupleId, fetchNext, fetchUpcoming])
-
-  useEffect(() => {
-    if (!coupleId) return
-    const id = window.setInterval(() => {
-      void fetchList(coupleId).catch(() => undefined)
-    }, POLL_LIST_MS)
-    return () => window.clearInterval(id)
-  }, [coupleId, fetchList])
-
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 1000)
-    return () => window.clearInterval(id)
-  }, [])
-
-  void tick
-  const remainingMs = remainingMsFromAnchor(countdownAnchor)
-  const cd = remainingMs != null && nextPayload?.memorial ? formatCountdown(remainingMs) : null
-
-  const blessingText = useMemo(() => {
-    const desc = nextPayload?.memorial?.description?.trim()
-    if (desc) return desc
-    if (coupleId) return blessingForCouple(coupleId)
-    return BLESSING_LINES[0]
-  }, [nextPayload?.memorial?.description, coupleId])
-
-  const openCreate = useCallback((d: Dayjs) => {
-    setFormEditing(null)
-    setFormDefaultDate(d)
-    setFormOpen(true)
-  }, [])
-
-  const openEdit = useCallback((m: MemorialDay) => {
-    setFormEditing(m)
-    setFormDefaultDate(dayjs(m.memorialDate))
-    setFormOpen(true)
-  }, [])
-
-  const onDelete = useCallback(
-    (m: MemorialDay) => {
-      Modal.confirm({
-        title: '删除纪念日',
-        content: `确定删除「${m.name}」吗？`,
-        okButtonProps: { danger: true },
-        onOk: async () => {
-          const resp = await deleteMemorial(m.id)
-          if (resp.code !== 0) {
-            message.error(resp.message || '删除失败')
-            return
-          }
-          message.success('已删除')
-          if (coupleId) await invalidate(coupleId)
-        },
-      })
-    },
-    [coupleId, invalidate],
+  const items = useMemo(() => listQuery.data ?? [], [listQuery.data])
+  const sorted = useMemo(
+    () =>
+      [...items].sort((a, b) =>
+        monthDayKey(a.memorialDate).localeCompare(monthDayKey(b.memorialDate)),
+      ),
+    [items],
   )
+  const upcomingMap = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const item of upcomingQuery.data ?? []) map.set(item.id, item.daysUntil)
+    return map
+  }, [upcomingQuery.data])
 
-  if (!isAuthed) {
-    return <Navigate to="/login" replace />
+  const next = nextQuery.data
+  const photos = photosQuery.data?.photos ?? []
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.memorial.all(coupleId ?? '') })
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => unwrap(await deleteMemorial(id), '删除失败'),
+    onSuccess: async () => {
+      toast.success('已删除纪念日')
+      await invalidate()
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : '删除失败'),
+  })
+
+  if (isPending) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-body text-secondary">
+        <Spinner /> 正在数着日子…
+      </div>
+    )
+  }
+
+  if (!coupleId) {
+    return (
+      <Card padding="lg">
+        <EmptyState
+          icon="heart"
+          title="还没有绑定另一半"
+          description="绑定后才能一起倒数纪念日"
+          action={
+            <Link to="/couple">
+              <Button>去绑定</Button>
+            </Link>
+          }
+        />
+      </Card>
+    )
   }
 
   return (
-    <div className="relative w-full">
-      <MemorialRomanticDecor />
-
-      {coupleLoading ? (
-        <div className="relative z-10 flex justify-center py-24">
-          <Spin size="large" />
-        </div>
-      ) : !coupleId ? (
-        <Empty
-          className="relative z-10 ls-surface py-16"
-          description="请先完成情侣绑定"
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-        >
-          <Link to="/couple" className="ls-link">
-            去情侣首页绑定
-          </Link>
-        </Empty>
-      ) : (
-        <div className="relative z-10 flex flex-col gap-10">
-          {/* 顶部：标题与创建入口 */}
-          <header className="text-center">
-            <p className="memorial-accent text-2xl leading-none text-rose-700/85 sm:text-3xl">
-              Love &amp; Dates
-            </p>
-            <h1 className="memorial-display mt-2 text-4xl text-rose-950 sm:text-5xl">纪念日</h1>
-            <WavyTitleLine />
-            <Paragraph className="mx-auto mt-4 max-w-lg text-pretty text-sm leading-relaxed text-stone-600 sm:text-base">
-              简约留白，只放最重要的事：与你有关的日子，值得被轻轻记住、慢慢倒数。
-            </Paragraph>
-          </header>
-
-          {/* 恋爱倒计时与祝福语（位于照片墙上方） */}
-          <section className="rounded-2xl border border-rose-200/85 bg-gradient-to-b from-white/95 to-rose-50/90 p-6 shadow-md sm:p-8">
-            <div className="text-center">
-              <Text
-                type="secondary"
-                className="text-xs uppercase tracking-[0.2em] text-rose-800/70"
-              >
-                下一次心动
-              </Text>
-              <h2 className="memorial-display mt-2 text-2xl text-stone-900 sm:text-3xl">
-                {nextPayload?.memorial?.name ?? '还没有纪念日'}
-              </h2>
-              {nextPayload?.memorial ? (
-                <Text type="secondary" className="mt-1 block text-sm">
-                  下次：{nextPayload.nextOccurrenceDate ?? '—'}
-                  {nextPayload.today ? ' · 就是今天' : ''}
-                </Text>
-              ) : (
-                <Text type="secondary" className="mt-1 block text-sm">
-                  点击右下角「+」，写下第一个只属于你们的日子
-                </Text>
-              )}
+    <div className="flex flex-col gap-section pb-4">
+      <section className="relative overflow-hidden rounded-card border border-subtle bg-softPink p-section">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-chip bg-glowPink opacity-70 blur-3xl"
+        />
+        <div className="relative flex items-end justify-between gap-section">
+          <div>
+            <p className="text-caption font-medium text-brand">距离下一个纪念日</p>
+            <div className="mt-3 flex items-baseline gap-3">
+              <span className="font-numeral text-numeral font-semibold text-brand">
+                {next?.memorial ? next.daysUntil : '—'}
+              </span>
+              <span className="text-cardTitle text-secondary">天</span>
             </div>
-
-            {loadingNext && !nextPayload ? (
-              <div className="mt-6 flex justify-center py-6">
-                <Spin />
-              </div>
-            ) : null}
-
-            {cd && nextPayload?.memorial ? (
-              <div className="mt-6 flex justify-center">
-                <div className="rounded-2xl border border-rose-200/90 bg-white/90 px-6 py-4 text-center shadow-inner">
-                  <Text type="secondary" className="text-xs">
-                    剩余时间
-                  </Text>
-                  <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-rose-900 sm:text-3xl">
-                    <span>{cd.days}</span>
-                    <span className="text-stone-500"> 天 </span>
-                    <span>{String(cd.hours).padStart(2, '0')}</span>
-                    <span className="text-stone-400">:</span>
-                    <span>{String(cd.minutes).padStart(2, '0')}</span>
-                    <span className="text-stone-400">:</span>
-                    <span>{String(cd.seconds).padStart(2, '0')}</span>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            <blockquote className="mx-auto mt-8 max-w-xl border-l-4 border-rose-300/80 pl-4 text-left text-base italic leading-relaxed text-stone-700 sm:text-lg">
-              {nextPayload?.today && nextPayload.memorial
-                ? '就是今天。把喜欢再说一遍，把拥抱再紧一点。'
-                : blessingText}
-            </blockquote>
-          </section>
-
-          {/* 照片墙 */}
-          <section className="rounded-2xl border border-rose-200/80 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-6">
-            <MemorialPhotoWall coupleId={coupleId} />
-          </section>
-
-          {/* 列表管理 */}
-          <Collapse
-            bordered={false}
-            className="rounded-xl bg-white/70 shadow-sm"
-            items={[
-              {
-                key: 'manage',
-                label: <span className="font-medium text-stone-800">全部纪念日</span>,
-                children: (
-                  <div className="flex flex-col gap-4">
-                    <Spin spinning={loadingList}>
-                      <List
-                        dataSource={sortedItems}
-                        locale={{ emptyText: '暂无纪念日，点击右下角「+」创建' }}
-                        renderItem={(m) => (
-                          <List.Item
-                            className="!px-0"
-                            actions={[
-                              <Button
-                                key="e"
-                                type="link"
-                                size="small"
-                                className="cursor-pointer"
-                                icon={<EditOutlined />}
-                                onClick={() => openEdit(m)}
-                              >
-                                编辑
-                              </Button>,
-                              <Button
-                                key="d"
-                                type="link"
-                                size="small"
-                                danger
-                                className="cursor-pointer"
-                                icon={<DeleteOutlined />}
-                                onClick={() => onDelete(m)}
-                              >
-                                删除
-                              </Button>,
-                            ]}
-                          >
-                            <List.Item.Meta
-                              title={<span className="text-stone-900">{m.name}</span>}
-                              description={
-                                <span className="text-stone-600">
-                                  每年 {dayjs(m.memorialDate).format('M月D日')}
-                                  {m.description ? ` · ${m.description}` : ''}
-                                </span>
-                              }
-                            />
-                          </List.Item>
-                        )}
-                      />
-                    </Spin>
-                  </div>
-                ),
-              },
-            ]}
-          />
-
-          <FloatButton
-            type="primary"
-            icon={<PlusOutlined />}
-            tooltip="新建纪念日"
-            className="!border-rose-400 !bg-rose-500 hover:!bg-rose-600"
-            style={{ insetInlineEnd: 24, bottom: 24 }}
-            onClick={() => openCreate(dayjs())}
-          />
+            <p className="mt-2 text-body text-secondary">
+              {next?.memorial
+                ? `${next.memorial.name} · ${formatDate(next.nextOccurrenceDate)} · 记得提前想好怎么过`
+                : '还没有设置纪念日'}
+            </p>
+          </div>
+          <Button
+            icon={<Icon name="plus" size={16} />}
+            onClick={() => {
+              setEditing(null)
+              setFormOpen(true)
+            }}
+          >
+            创建纪念日
+          </Button>
         </div>
-      )}
+      </section>
 
-      <MemorialDayFormModal
-        open={formOpen && !!coupleId}
-        coupleId={coupleId ?? ''}
-        defaultDate={formDefaultDate}
-        editing={formEditing}
-        onClose={() => {
-          setFormOpen(false)
-          setFormEditing(null)
-        }}
-        onSaved={() => {
-          if (coupleId) void invalidate(coupleId)
-        }}
-      />
+      <section>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-cardTitle text-ink">那些被记住的日子</h2>
+            <p className="mt-1 text-caption text-muted">已经一起度过 {items.length} 个纪念日</p>
+          </div>
+          {firstAlbumId ? (
+            <Link
+              to={`/album/${firstAlbumId}`}
+              className="text-caption font-medium text-brand-deep hover:text-ink"
+            >
+              查看全部照片
+            </Link>
+          ) : null}
+        </div>
+        <div className="mt-4">
+          {firstAlbumId ? (
+            <AsyncBoundary
+              query={photosQuery}
+              isEmpty={() => photos.length === 0}
+              loadingText="加载照片…"
+            >
+              <MediaGallery
+                urls={photos.map((photo) => photo.thumbnailUrl || photo.imageUrl)}
+                columns={4}
+              />
+            </AsyncBoundary>
+          ) : (
+            <Card>
+              <EmptyState
+                icon="album"
+                title="还没有照片"
+                description="把纪念日的照片放进相册，这里会自动展示"
+                action={
+                  <Link to="/album">
+                    <Button variant="secondary">去相册</Button>
+                  </Link>
+                }
+              />
+            </Card>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-cardTitle text-ink">所有纪念日</h2>
+          <span className="text-caption text-muted">按日期排序</span>
+        </div>
+
+        <AsyncBoundary
+          query={listQuery}
+          isEmpty={() => sorted.length === 0}
+          loadingText="加载纪念日…"
+          empty={
+            <Card padding="lg">
+              <EmptyState
+                icon="memorial"
+                title="还没有纪念日"
+                description="把重要的日子记下来，一起期待"
+                action={
+                  <Button
+                    onClick={() => {
+                      setEditing(null)
+                      setFormOpen(true)
+                    }}
+                  >
+                    创建第一个纪念日
+                  </Button>
+                }
+              />
+            </Card>
+          }
+        >
+          <ul className="flex flex-col gap-3">
+            {sorted.map((item) => {
+              const days = upcomingMap.get(item.id)
+              return (
+                <li key={item.id}>
+                  <div className="flex items-center gap-6 rounded-card border border-subtle bg-surface p-card shadow-card">
+                    <div className="w-20 shrink-0 text-center">
+                      <p className="font-numeral text-pageTitle font-semibold text-brand">
+                        {monthDayKey(item.memorialDate).replace('-', '.')}
+                      </p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-cardTitle text-ink">{item.name}</p>
+                      <p className="mt-1 text-caption text-secondary">
+                        {item.description || '每年重复'}
+                      </p>
+                    </div>
+                    {days != null ? (
+                      <Tag tone="brand" className="min-h-8 shrink-0 px-3">
+                        还有 {days} 天
+                      </Tag>
+                    ) : null}
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(item)
+                          setFormOpen(true)
+                        }}
+                        aria-label="编辑纪念日"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-input text-muted hover:bg-softPink hover:text-ink"
+                      >
+                        <Icon name="edit" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `删除「${item.name}」？`,
+                            confirmText: '删除',
+                            danger: true,
+                          })
+                          if (ok) remove.mutate(item.id)
+                        }}
+                        aria-label="删除纪念日"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-input text-muted hover:bg-softPink hover:text-error"
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </AsyncBoundary>
+
+        {items.length > 0 ? (
+          <p className="mt-4 text-caption text-muted">
+            最近一次：{formatShortDate(next?.nextOccurrenceDate)}
+          </p>
+        ) : null}
+      </section>
+
+      {formOpen ? (
+        <MemorialForm
+          open
+          coupleId={coupleId}
+          memorial={editing}
+          onClose={() => {
+            setFormOpen(false)
+            setEditing(null)
+          }}
+          onSaved={() => void invalidate()}
+        />
+      ) : null}
     </div>
   )
 }

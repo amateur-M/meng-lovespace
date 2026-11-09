@@ -13,8 +13,8 @@ import Profile from '../pages/Profile'
 import Timeline from '../pages/Timeline'
 import AlbumList from '../pages/album/AlbumList'
 import AlbumDetail from '../pages/album/AlbumDetail'
-import Chat from '../pages/Chat'
-import Plan from '../pages/Plan'
+import ChatPage from '../pages/chat/ChatPage'
+import PlanPage from '../pages/plan/PlanPage'
 import Memorial from '../pages/Memorial'
 import EmotionAnalysis from '../pages/EmotionAnalysis'
 import AILoveLetter from '../pages/AILoveLetter'
@@ -110,8 +110,8 @@ export function AppRouter() {
           <Route path="/timeline" element={<Timeline />} />
           <Route path="/album" element={<AlbumList />} />
           <Route path="/album/:albumId" element={<AlbumDetail />} />
-          <Route path="/chat" element={<Chat />} />
-          <Route path="/plan" element={<Plan />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/plan" element={<PlanPage />} />
           <Route path="/memorial" element={<Memorial />} />
           <Route path="/love-qa" element={<AILoveQA />} />
           <Route path="/love-letter" element={<AILoveLetter />} />
