@@ -1,8 +1,8 @@
 # LoveSpace 前端 V2 重构 · 逐文件任务清单（终版）
 
 > 版本：**终版 v1.0** — D1–D6 已全部确认并同步至全文（2026-11-09 18:25 定稿）
-> 状态：**待执行**（本文件为规划文档，至今未改动任何前端代码、未创建分支）
-> 基线：根目录 `meng-lovespace` @ `main`（`0d92c2d`）下的 `lovespace-frontend/`，120 个文件，`src` 12,661 行 / 57 个 `.tsx`
+> 状态：**P0 已执行**（2026-11-09；分支 `refactor/ui-v2`，提交 `e77170f` / `b031660`）；P1–P6 待执行
+> 基线：根目录 `meng-lovespace` @ `main`（`c4283b5`；前端源码内容同 `0d92c2d`）下的 `lovespace-frontend/`，120 个文件，`src` 12,661 行 / 57 个 `.tsx`
 > 设计基准：`lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json`
 
 ## 0. 已确认决策与边界
@@ -36,11 +36,29 @@
 
 ## 1. 分支与提交策略
 
-- [ ] 在**根目录** `meng-lovespace`（唯一 Git 仓库，当前分支 `main`）执行 `git checkout -b refactor/ui-v2`；`main` 全程不动，作为回滚基线。三个子仓库 `.git` 已于 2026-11-09 移出至工作区外备份，后续所有改动只在根目录提交。
-- [ ] 先 `npm ci` 建立**旧依赖基线**并跑一次 `npm run build` / `npm run lint`，结果记入第 10 节；随后按第 0.1 节调整 `package.json` 并 `npm install` 生成新 lock（当前 `node_modules` 缺失，尚未实测）。
-- [ ] 单一仓库：根目录 `meng-lovespace` 已将 `lovespace-frontend/` 的 120 个文件作为普通 blob 跟踪（父仓库 482 个跟踪文件全为 `100644`，无 gitlink），**无需二次提交**；禁止在子目录重新 `git init` / `git submodule add`，否则父仓库会重新识别为嵌套仓库。
-- [ ] 提交粒度：每个阶段一个提交；**契约层（`services/` + `types/`）在 P0 单独提交并冻结**，后续阶段禁止修改端点字符串、请求体与响应字段解析。
-- [ ] 每阶段结束打一次轻量 tag 或记 commit hash，便于逐阶段回滚。
+- [x] 在**根目录** `meng-lovespace`（唯一 Git 仓库，原分支 `main`）执行 `git checkout -b refactor/ui-v2`；`main` 全程不动，作为回滚基线。三个子仓库 `.git` 已于 2026-11-09 移出至工作区外备份，后续所有改动只在根目录提交。
+- [x] 先 `npm ci` 建立**旧依赖基线**并跑一次 `npm run build` / `npm run lint`，结果记入第 1.1 节；随后按第 0.1 节调整 `package.json` 并 `npm install` 生成新 lock（P0 已实测；`antd` 移除延后至 P6，见第 1.1 节）。
+- [x] 单一仓库：根目录 `meng-lovespace` 已将 `lovespace-frontend/` 的 120 个文件作为普通 blob 跟踪（父仓库 482 个跟踪文件全为 `100644`，无 gitlink），**无需二次提交**；禁止在子目录重新 `git init` / `git submodule add`，否则父仓库会重新识别为嵌套仓库。
+- [x] 提交粒度：每个阶段一个提交；**契约层（`services/` + `types/`）在 P0 单独提交并冻结**（`b031660`），后续阶段禁止修改端点字符串、请求体与响应字段解析。
+- [x] 每阶段结束打一次轻量 tag 或记 commit hash，便于逐阶段回滚（P0 两次 hash 见第 1.1 节）。
+
+### 1.1 P0 基线实测与执行口径（2026-11-09）
+
+**旧依赖基线（代码零改动时实测）**
+
+| 项 | 结果 |
+|---|---|
+| 环境 | Node `22.22.2` / npm `10.9.7`；npm 全局 registry 为内网 `http://192.168.136.16:7001/` |
+| `npm ci` | 直接执行失败：lock 中 391 个 tarball 全部指向 `registry.npmmirror.com`，`zustand-4.5.7.tgz` 返回 HTTP 400。改用 `npm ci --registry=https://registry.npmjs.org --replace-registry-host=always` 成功（**未修改 lock**） |
+| `npm run build` | **通过**（`tsc -b` 无错误；Vite 23.37s；JS 2,664.46 kB / CSS 62.20 kB；仅 chunk >500 kB 警告） |
+| `npm run lint` | **通过**（0 error / 15 个既有 `prettier/prettier` warning，集中于 AdminLayout / AILoveQA / AdminUsers / admin/messages） |
+
+**P0 依赖执行口径（经用户确认，非 D1–D6 决策变更）**
+
+- P0 仅**新增**第 0.1 节列出的 3 个运行时依赖；`antd` / `@ant-design/cssinjs`（及隐式 `@ant-design/icons`）**保留至 P6 再物理移除**。原因：53 个文件仍 import antd，P0 提前删除会使 `npm run build` 失败，与第 7 节 P0 门禁冲突；第 7 节本就把「删除 antd」列在 P6，P0 门禁仅校验 3 个新依赖版本。终态「完全移除 antd」不变。
+- 实装版本：`@tanstack/react-query` 5.107.1、`@fontsource/noto-sans-sc` 5.3.1、`@fontsource/outfit` 5.3.0；新 lock 仅新增 54 行（4 个包条目，来源 `registry.npmjs.org`），原有 391 条 resolved 未改写。
+- P0 门禁复核：`npm run build` 通过（23.22s）、`npm run lint` 0 error / 15 个既有 warning、73 个端点字符串 diff 0（改造前后各 73）、`main` 仍为 `c4283b5`。
+- 提交：`e77170f`（依赖 + Query 装配）、`b031660`（`services/` + `types/` 契约冻结，含 `message.ts` 抽取与 `Chat.tsx` 收回直连）；文档写回为第三次提交，均仅 commit、未 push。
 
 ---
 
@@ -58,7 +76,7 @@
 | 纪念日 | `services/memorial.ts` | 7 | CRUD、next、upcoming |
 | AI | `services/emotion.ts` / `loveLetter.ts` / `loveQa.ts` | 1 / 1 / 11 | ingest(file/url)、chat、documents、reingest、conversations、messages |
 | 分片上传 | `services/mediaChunkUpload.ts` | 4 | `/api/v1/media/uploads/init`、`/{id}/status`、`/chunks/{i}`、`/complete` |
-| 消息 | **无 service**，散在 `pages/Chat.tsx` | 5 | `/api/v1/messages`、`/send`、`/scheduled`、`/{id}/read`、`/{id}/retract` → P0 抽为 `services/message.ts`，**路径与 payload 不变** |
+| 消息 | `services/message.ts`（P0 新增） | 5 | `/api/v1/messages`、`/send`、`/scheduled`、`/{id}/read`、`/{id}/retract` → **P0 已抽取**，`pages/Chat.tsx` 不再持有端点字符串，**路径与 payload 不变** |
 | 管理端 | `services/admin/*.ts`（9 文件） | 21 | users/couples/dashboard/timeline/albums/messages/plans/memorial-days/love-qa |
 
 **非 HTTP 契约**：
@@ -405,7 +423,7 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 - **R-D1（新增）**：设计稿图标为组合 SVG（含 clipPath/渐变），抽取归一化需人工筛选，若 P1 时间不足，允许低频图标几何占位，但导航 9 项不得缺失。
 - **契约漂移**：`services/` 在 P0 冻结；UI 重写期若发现字段不匹配，记录到本文件「契约疑点」而非就地改解析。
 - **单仓库回滚**：现仅根目录 `meng-lovespace/.git`；三个子仓库历史已备份至工作区外 `.meng-lovespace-git-backup-20261109`，需要时移回即可恢复。勿对子目录 `git init`；勿用 `reset --hard` 覆盖未提交改动。
-- **构建基线未知**：当前无 `node_modules`，`npm run build` / `lint` 未实测。P0 必须先建立可复现基线，再开始删除依赖。
+- **构建基线（P0 已闭环）**：旧依赖基线已实测，build / lint 均通过，详见第 1.1 节。但 lock 中 391 个 tarball 仍指向 `registry.npmmirror.com` 且当前返回 400，换机或 CI 需指定 npmjs registry；后续阶段可统一 resolved 来源。
 - **回滚**：每阶段独立提交；`main` 分支保持可运行；如需整体放弃，直接切回 `main`。
 - **资源风险**：设计稿图片为渐变占位块（`rect`/`linearGradient`），真实照片需产品提供；清单中所有图片位以占位实现，不视为还原缺陷。
 
@@ -414,7 +432,7 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 ## 10. 全局验收清单
 
 - [ ] 13 个画板逐页视觉对照通过（`00` 规范 + `01`~`12`），截图留档；`1440×960` 与 `1280` 双档截图齐备（D3）。
-- [ ] `npm run build`、`npm run lint`、`npm run typecheck` 全部通过；旧依赖基线结果已回填第 1 节。
+- [ ] `npm run build`、`npm run lint`、`npm run typecheck` 全部通过；旧依赖基线结果已回填第 1.1 节（P0 已通过 build / lint；`typecheck` 脚本待 P6 补齐）。
 - [ ] `package.json` 与 `package-lock.json` 与第 0.1 节完全一致：无 `antd` / `@ant-design/*` / 图标库 / 表单库 / 日历库；仅新增 `@tanstack/react-query` 与两个 Fontsource 包。
 - [ ] 全项目 `grep -r "antd" src` 结果为 0；全项目硬编码 hex / rgba 仅存在于 `design/tokens.css` 与 `design/tokens.ts`。
 - [ ] **D1**：`grep -r "lucide\|@icon" src` = 0；导航 9 项图标与画板一致；图标随 `text-*` 变色；`design/icons.ts` 覆盖 ≥30 个语义图标。

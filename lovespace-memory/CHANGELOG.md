@@ -6,6 +6,18 @@
 
 ## 2026-11-09
 
+### 会话 D · 前端 V2 重构 P0 执行
+
+- [结构] 在根目录父仓库创建 `refactor/ui-v2` 分支；`main` 保持 `c4283b5` 未改动，作为回滚基线。
+- [前端] 建立旧依赖基线：Node `22.22.2` / npm `10.9.7`；`npm ci` 因 lock 中 391 个 tarball 指向 `registry.npmmirror.com` 且返回 HTTP 400 失败，改用 `--registry=https://registry.npmjs.org --replace-registry-host=always` 安装成功（未改 lock）。基线 `npm run build` **通过**（`tsc -b` 无错误；Vite 23.37s；JS 2,664.46 kB / CSS 62.20 kB；仅 chunk >500 kB 警告），`npm run lint` **通过**（0 error / 15 个既有 prettier 警告）。结果回填清单第 1.1 节。
+- [前端] **执行口径澄清（经用户确认，非 D1–D6 决策变更）**：`antd` / `@ant-design/cssinjs` 的物理移除延后至 **P6**。依据：当前 53 个文件仍 import antd，P0 立即移除会使 `npm run build` 失败并违反 P0 门禁；权威清单第 7 节将「删除 antd」列在 P6，P0 门禁仅校验 3 个新依赖版本。「完全移除 antd」终态与 D1–D6 均不变。
+- [前端] 按清单 0.1 节新增 3 个运行时依赖：`@tanstack/react-query@^5`（实装 5.107.1）、`@fontsource/noto-sans-sc@^5.3`（5.3.1）、`@fontsource/outfit@^5.3`（5.3.0）；`npm install` 新 lock 仅新增 54 行（4 个包条目），原有 391 条 resolved 未改写；`antd` / `cssinjs` 暂留至 P6。
+- [前端] D2 装配：新增 `lib/queryClient.ts`（`staleTime 30s` / `gcTime 5min` / `retry 1`）、`lib/queryKeys.ts`（集中 key 工厂）、`app/providers.tsx`（`QueryClientProvider`），`main.tsx` 挂载；`services/http.ts` 新增响应拦截器，401 时清 `lovespace_token` + `queryClient.clear()` + 按路径跳转登录页，认证请求自身不触发跳转。
+- [前端] 契约冻结：新增 `services/message.ts`（5 个 `/api/v1/messages*` 端点，路径与 payload 逐字不变）与 `types/message.ts`（消息领域类型收敛）；`pages/Chat.tsx` 5 处直连收回 service 层，`components/MessageBubble.tsx` 改为从类型层导入；`services/` + `types/` 单独提交 `b031660` 并冻结。
+- [门禁] P0 门禁通过：`npm run build` 通过（23.22s）、`npm run lint` 0 error / 15 个既有 warning、73 个端点字符串 diff **0**（改造前后各 73）、lock 3 个新依赖版本符合第 0.1 节、`main` 未改动。
+- [结构] P0 两次提交：`e77170f`（依赖 + Query 装配）、`b031660`（契约冻结）；文档写回为第三次提交，**仅 commit、未 push**。
+- [环境] 首次失败安装残留的 `node_modules` 已重命名移至工作区外 `D:/Projects/myself-projects/.meng-lovespace-nm-bak-20261109`（约 1.3 MB，非仓库内容），后续可自行删除；`npm ci` / `npm install` 在本环境需临时指定 npmjs registry。
+
 ### 会话 C · 仓库结构统一与上下文文档体系
 
 - [结构] 移除 `lovespace-frontend/`、`lovespace-backend/`、`lovespace-memory/` 三个嵌套 `.git`，工作区仅剩根目录一个 Git 仓库。采用**移出备份**而非删除：备份位于工作区外 `D:/Projects/myself-projects/.meng-lovespace-git-backup-20261109`（frontend 53 / backend 58 / memory 13 个提交，历史与 remote 完整）。**未执行任何 push / fetch / remote 变更，三个 GitHub 远端仓库实体保持不动**。
