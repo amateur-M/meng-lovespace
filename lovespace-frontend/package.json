@@ -10,14 +10,13 @@
     "preview": "vite preview",
     "gen:tokens": "node scripts/gen-tokens.mjs",
     "gen:icons": "node scripts/extract-icons.mjs",
-    "check:colors": "node scripts/check-hardcoded-colors.mjs"
+    "check:colors": "node scripts/check-hardcoded-colors.mjs",
+    "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
-    "@ant-design/cssinjs": "^1.24.0",
     "@fontsource/noto-sans-sc": "^5.3",
     "@fontsource/outfit": "^5.3",
     "@tanstack/react-query": "^5",
-    "antd": "^5.29.3",
     "axios": "^1.13.6",
     "dayjs": "^1.11.20",
     "echarts": "^5.6.0",

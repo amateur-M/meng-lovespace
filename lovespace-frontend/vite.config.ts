@@ -4,6 +4,23 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      '@': '/src',
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // P6 分包：ECharts 与 React 运行时独立成块，首屏不加载图表代码
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          echarts: ['echarts'],
+          query: ['@tanstack/react-query'],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

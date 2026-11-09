@@ -8,22 +8,9 @@ import prettierConfig from 'eslint-config-prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 /**
- * P1：新增 V2 代码目录严禁引入 UI/图标/表单/日期库（清单 4 节、6.1 节）。
- * 存量 pages/ 与 components/ 顶层仍 import antd（53 个文件），提前全局启用会让
- * lint 长期红灯；P3–P6 逐页清零后再把规则提升为全局。终态不变：完全移除 antd。
+ * P6：antd 物理移除后，UI/图标/表单/日期库禁令提升为全局（清单 6.1 / 7 节 P6）。
+ * 终态：UI 全部自建 + Tailwind，图标来自 design/icons.ts，表单与日期来自 hooks/useForm。
  */
-const newCodeFiles = [
-  'src/design/**/*.{ts,tsx}',
-  'src/components/ui/**/*.{ts,tsx}',
-  'src/components/common/**/*.{ts,tsx}',
-  'src/components/layout/**/*.{ts,tsx}',
-  'src/components/feature/**/*.{ts,tsx}',
-  'src/app/**/*.{ts,tsx}',
-  'src/hooks/**/*.{ts,tsx}',
-  'src/lib/**/*.{ts,tsx}',
-  'src/styles/**/*.{ts,tsx}',
-]
-
 const noUiLibraries = {
   'no-restricted-imports': [
     'error',
@@ -73,7 +60,7 @@ export default defineConfig([
     },
   },
   {
-    files: newCodeFiles,
+    files: ['**/*.{ts,tsx}'],
     rules: noUiLibraries,
   },
   {
