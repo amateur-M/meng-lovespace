@@ -1,19 +1,6 @@
 import { Button, Popconfirm, Typography } from 'antd'
 import dayjs from 'dayjs'
-
-export type ChatMessage = {
-  id: string
-  senderId: string
-  receiverId: string
-  content: string
-  messageType: 'text' | 'image' | 'voice' | 'letter'
-  isRead: number
-  readTime: string | null
-  isRetracted: number
-  createdAt: string
-  isScheduled: number
-  scheduledTime: string | null
-}
+import type { ChatMessage } from '../types/message'
 
 type MessageBubbleProps = {
   message: ChatMessage

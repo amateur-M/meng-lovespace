@@ -3,18 +3,19 @@ import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import MessageBubble, { type ChatMessage } from '../components/MessageBubble'
+import MessageBubble from '../components/MessageBubble'
 import MessageInput from '../components/MessageInput'
-import { http } from '../services/http'
+import {
+  getMessages,
+  markMessageRead,
+  retractMessage,
+  sendMessage,
+  sendScheduledMessage,
+} from '../services/message'
+import type { ChatMessage } from '../types/message'
 import { useAuthStore } from '../stores/authStore'
 import { useCoupleStore } from '../stores/coupleStore'
 import { resolveMediaUrl } from '../utils/mediaUrl'
-
-type ApiResponse<T> = {
-  code: number
-  message: string
-  data: T
-}
 
 type MessageListItem = ChatMessage
 
@@ -77,9 +78,7 @@ export default function ChatPage() {
       if (page <= 1) setLoadingMessages(true)
       else setLoadingMore(true)
       try {
-        const { data } = await http.get<ApiResponse<MessageListItem[]>>('/api/v1/messages', {
-          params: { coupleId, page, pageSize: DEFAULT_PAGE_SIZE },
-        })
+        const data = await getMessages({ coupleId, page, pageSize: DEFAULT_PAGE_SIZE })
         if (data.code !== 0 || !data.data) {
           throw new Error(data.message || '加载消息失败')
         }
@@ -146,7 +145,7 @@ export default function ChatPage() {
     if (unread.length === 0) return
     await Promise.all(
       unread.map(async (m) => {
-        const { data } = await http.put<ApiResponse<null>>(`/api/v1/messages/${m.id}/read`)
+        const data = await markMessageRead(m.id)
         if (data.code !== 0) {
           throw new Error(data.message || '标记已读失败')
         }
@@ -200,7 +199,7 @@ export default function ChatPage() {
 
         // WebSocket 未就绪时走 HTTP（与后端 MessageController 一致），避免开发环境代理/网络导致无法发送
         if (scheduledTime) {
-          const { data } = await http.post<ApiResponse<ChatMessage>>('/api/v1/messages/scheduled', {
+          const data = await sendScheduledMessage({
             scheduledTime: scheduledTime.format('YYYY-MM-DDTHH:mm:ss'),
             coupleId,
             receiverId: partner.id,
@@ -212,7 +211,7 @@ export default function ChatPage() {
           }
           upsertMessage(data.data)
         } else {
-          const { data } = await http.post<ApiResponse<ChatMessage>>('/api/v1/messages/send', {
+          const data = await sendMessage({
             coupleId,
             receiverId: partner.id,
             content,
@@ -235,7 +234,7 @@ export default function ChatPage() {
 
   const onRetract = useCallback(async (messageId: string) => {
     try {
-      const { data } = await http.post<ApiResponse<null>>(`/api/v1/messages/${messageId}/retract`)
+      const data = await retractMessage(messageId)
       if (data.code !== 0) {
         throw new Error(data.message || '撤回失败')
       }
