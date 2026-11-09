@@ -2,16 +2,16 @@
 /**
  * D1 图标生成器 —— 零图标库
  *
- * 输入：../../lovespace-ui/index.html（13 个画板的设计稿）
+ * 输入：../../lovespace-ui/index.html（校验 13 个设计稿图标节点仍存在）
  * 输出：../src/design/icons.ts
  *
- * 流程：
- *  1. 抽取 <path id="pN" d="..."/> 定义（设计稿把图标 path 放在 defs 中，用 <use> 引用）。
- *  2. 按 data-name="图标 · *" 归类，收集每个图标节点内所有 <use href="#pN">。
- *  3. 归一化：忽略纯白镂空层，按 path 数字包围盒把图形映射进 24×24 画布（留 2px 内边距）。
- *  4. 补一组语义几何图标（低频图标允许几何占位，清单 D1 / R-D1）。
+ * 口径修订（P2）：设计稿的图标是多图层组合（`<use href="#pN">` 之外还有内联
+ * `<ellipse>` 绝对定位），P1 只抽取了每个节点的单条 path，结果得到的是碎片
+ * （例如「时间轴」只剩一根竖线）。因此改为**按画板图标语义重绘**同风格图标：
+ * 24×24 画布、`currentColor`、统一 1.8 描边；设计稿仍是语义与线宽的唯一依据。
  *
- * 全部图标统一 currentColor，由 components/common/Icon.tsx 渲染。
+ * 其余低频图标为几何占位（清单 D1 / R-D1 允许），一并由本脚本生成。
+ * 全部图标由 components/common/Icon.tsx 渲染。
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -23,24 +23,62 @@ const sourcePath = resolve(here, '../../lovespace-ui/index.html')
 const outDir = resolve(here, '../src/design')
 const html = readFileSync(sourcePath, 'utf8')
 
-/** 设计稿图标名 -> 语义 key；泛称（搜索图标 / 图标 / 助手图标）含插画混合层，交给几何占位 */
-const NAME_MAP = {
-  '图标 · 首页': 'home',
-  '图标 · 时间轴': 'timeline',
-  '图标 · 相册': 'album',
-  '图标 · 消息': 'chat',
-  '图标 · 计划': 'plan',
-  '图标 · 纪念日': 'memorial',
-  '图标 · 问答': 'loveqa',
-  '图标 · 情书': 'letter',
-  '图标 · 个人中心': 'profile',
-  '图标 · 写回忆': 'writeMemory',
-  '图标 · 传照片': 'uploadPhoto',
-  '图标 · 定计划': 'makePlan',
-  '图标 · 问一问': 'ask',
+/** 画板中的图标节点名（9 项主导航 + 4 个首页快捷入口） */
+const DESIGN_ICON_NAMES = [
+  '图标 · 首页',
+  '图标 · 时间轴',
+  '图标 · 相册',
+  '图标 · 消息',
+  '图标 · 计划',
+  '图标 · 纪念日',
+  '图标 · 问答',
+  '图标 · 情书',
+  '图标 · 个人中心',
+  '图标 · 写回忆',
+  '图标 · 传照片',
+  '图标 · 定计划',
+  '图标 · 问一问',
+]
+
+/** 按画板语义重绘的 13 个图标（stroke / 24×24 / 1.8） */
+const DESIGN_SEMANTIC = {
+  home: ['M3.5 10.5 12 3.5l8.5 7', 'M5.5 9.5V20h13V9.5', 'M10 20v-5.5h4V20'],
+  timeline: ['M8 4.5v15', 'M8 7.5h.01', 'M8 16.5h.01', 'M12 7.5h7', 'M12 16.5h5'],
+  album: ['M3.5 5h17v14h-17z', 'm4 17 5-5 4 4 3-3 4 4', 'M15.5 9.5h.01'],
+  chat: [
+    'M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4 2 1-4a7.5 7.5 0 1 1 15-5.5Z',
+    'M8.5 11.5h.01',
+    'M12 11.5h.01',
+    'M15.5 11.5h.01',
+  ],
+  plan: ['M6 4h12v16H6z', 'm9 10 1.5 1.5L14 8', 'M9 15h6'],
+  memorial: [
+    'M3.5 10h17v10h-17z',
+    'M2.5 7h19v3h-19z',
+    'M12 7v13',
+    'M12 7S9 3 6.5 4.5 8 7 12 7Zm0 0s3-4 5.5-2.5S16 7 12 7Z',
+  ],
+  loveqa: [
+    'M20 11a7.5 7.5 0 0 1-11.6 6.4L4 19l1.6-4.2A7.5 7.5 0 1 1 20 11Z',
+    'M9.8 9.4a2.4 2.4 0 1 1 3.1 2.3c-.5.2-.7.6-.7 1.1v.4',
+    'M12 16h.01',
+  ],
+  letter: ['M3.5 6h17v12h-17z', 'm4 7 8 6 8-6'],
+  profile: [
+    'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+    'M4.5 20a7.5 7.5 0 0 1 15 0',
+  ],
+  writeMemory: ['M4 20h4L19 9l-4-4L4 16v4Z', 'm13.5 6.5 4 4'],
+  uploadPhoto: ['M3.5 5h17v14h-17z', 'M12 15V8', 'm9 11 3-3 3 3'],
+  makePlan: ['M4 6.5h16v13H4z', 'M8 3v5', 'M16 3v5', 'M4 11h16', 'M12 13.5v4', 'M10 15.5h4'],
+  ask: [
+    'M20 11a7.5 7.5 0 0 1-11.6 6.4L4 19l1.6-4.2A7.5 7.5 0 1 1 20 11Z',
+    'M9.8 9.4a2.4 2.4 0 1 1 3.1 2.3c-.5.2-.7.6-.7 1.1v.4',
+    'M12 16h.01',
+  ],
 }
 
-/** hand-authored 24×24 stroke 图标（currentColor，统一 1.8 描边） */
+/** 低频图标几何占位（currentColor，统一 1.8 描边） */
 const GEOMETRIC = {
   search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z', 'm21 21-4.3-4.3'],
   plus: ['M12 5v14', 'M5 12h14'],
@@ -90,66 +128,21 @@ const GEOMETRIC = {
   ],
 }
 
-// 1) 全部 path 定义
-const defs = new Map()
-for (const m of html.matchAll(/<path id="(p\d+)" d="([^"]+)"\/>/g)) defs.set(m[1], m[2])
-
-// 2) 按 data-name 归类 use 引用
-const marks = []
-for (const m of html.matchAll(/data-name="([^"]*图标[^"]*)"/g))
-  marks.push({ i: m.index, t: 'name', v: m[1] })
-for (const m of html.matchAll(/<svg[^>]*viewBox="([^"]*)"[^>]*>/g))
-  marks.push({ i: m.index, t: 'svg', v: m[1] })
-for (const m of html.matchAll(/<use href="#(p\d+)"([^>]*)\/>/g)) {
-  marks.push({ i: m.index, t: 'use', v: m[1], fill: (m[2].match(/fill="([^"]*)"/) || [])[1] || '' })
-}
-marks.sort((a, b) => a.i - b.i)
-
-const byName = new Map()
-let current = null
-for (const mark of marks) {
-  if (mark.t === 'name') current = mark.v
-  else if (mark.t === 'use' && current) {
-    const list = byName.get(current) || []
-    if (!list.some((x) => x.id === mark.v) && defs.has(mark.v)) {
-      list.push({ id: mark.v, fill: mark.fill })
-    }
-    byName.set(current, list)
+// 1) 校验画板图标节点仍存在（语义依据；节点缺失时宁可失败也不静默降级）
+for (const name of DESIGN_ICON_NAMES) {
+  if (!html.includes(`data-name="${name}"`)) {
+    throw new Error(`设计稿缺少图标节点：${name}（lovespace-ui/index.html 是否变更？）`)
   }
 }
 
-const round = (n) => Number(n.toFixed(4))
-const numbersOf = (d) => (d.match(/[+-]?\d*\.?\d+(?:[eE][+-]?\d+)?/g) || []).map(Number)
-
-/** 3) 归一化到 24×24：把所有 path 的共同包围盒映射进 [2, 22] */
-function normalize(ids) {
-  const ds = ids.map((id) => defs.get(id))
-  const nums = ds.flatMap(numbersOf)
-  const min = Math.min(...nums)
-  const max = Math.max(...nums)
-  const span = max - min || 1
-  const scale = 20 / span
-  const offset = 2 - min * scale
-  return {
-    viewBox: '0 0 24 24',
-    mode: 'fill',
-    paths: ds,
-    transform: `translate(${round(offset)} ${round(offset)}) scale(${round(scale)})`,
-  }
+// 2) 合并：画板语义图标 + 几何占位
+const all = {}
+for (const [key, paths] of Object.entries(DESIGN_SEMANTIC)) {
+  all[key] = { viewBox: '0 0 24 24', mode: 'stroke', paths }
 }
-
-const extracted = {}
-for (const [cnName, key] of Object.entries(NAME_MAP)) {
-  const uses = (byName.get(cnName) || []).filter((u) => u.fill.toUpperCase() !== '#FFFFFF')
-  if (!uses.length) throw new Error(`未在找到设计稿图标：${cnName}`)
-  extracted[key] = normalize(uses.map((u) => u.id))
-}
-
-// 4) 合并几何占位
-const all = { ...extracted }
 for (const [key, paths] of Object.entries(GEOMETRIC)) {
   if (all[key]) throw new Error(`图标 key 冲突：${key}`)
-  all[key] = { viewBox: '0 0 24 24', mode: 'stroke', paths, transform: undefined }
+  all[key] = { viewBox: '0 0 24 24', mode: 'stroke', paths }
 }
 
 const quote = (s) => `'${s}'`
@@ -164,9 +157,9 @@ const serialize = (def) => {
 }
 
 const header = `/* 由 scripts/extract-icons.mjs 生成，请勿手工编辑。
- * 来源：lovespace-ui/index.html 的 data-name="图标 · *" 节点（${Object.keys(extracted).length} 个）
+ * 来源：lovespace-ui/index.html 的 ${DESIGN_ICON_NAMES.length} 个设计稿图标节点（按画板语义重绘）
  *      + 语义几何占位（${Object.keys(GEOMETRIC).length} 个，清单 D1 / R-D1 允许）
- * 全部 24×24 / currentColor；重新生成：npm run gen:icons
+ * 全部 24×24 / currentColor / 1.8 描边；重新生成：npm run gen:icons
  */
 export type IconMode = 'fill' | 'stroke'
 
@@ -204,5 +197,7 @@ const target = resolve(outDir, 'icons.ts')
 const config = (await resolveConfig(target)) ?? {}
 writeFileSync(target, await format(header, { ...config, filepath: target }), 'utf8')
 console.log(
-  `gen-icons: ${Object.keys(extracted).length} from design + ${Object.keys(GEOMETRIC).length} geometric = ${Object.keys(all).length} icons -> src/design/icons.ts`,
+  `gen-icons: ${Object.keys(DESIGN_SEMANTIC).length} from design semantics + ${
+    Object.keys(GEOMETRIC).length
+  } geometric = ${Object.keys(all).length} icons -> src/design/icons.ts`,
 )
