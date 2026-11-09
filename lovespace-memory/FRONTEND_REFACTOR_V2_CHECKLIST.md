@@ -1,7 +1,7 @@
 # LoveSpace 前端 V2 重构 · 逐文件任务清单（终版）
 
 > 版本：**终版 v1.0** — D1–D6 已全部确认并同步至全文（2026-11-09 18:25 定稿）
-> 状态：**P0 / P1 已执行**（2026-11-09；分支 `refactor/ui-v2`，P0 `e77170f` / `b031660`，P1 `028851e` / `d129510`）；P2–P6 待执行
+> 状态：**P0–P6 已全部执行**（2026-11-09；分支 `refactor/ui-v2`，P0 `e77170f`/`b031660`、P1 `028851e`/`d129510`、P2 `26ac2ab`、P3 `49c15b7`/`52c9583`、P4 `5a51128`、P5 `6883a1d`、P6 `0c8c038`）；单测与 CI 属唯一遗留项，见 1.3 节
 > 基线：根目录 `meng-lovespace` @ `main`（`c4283b5`；前端源码内容同 `0d92c2d`）下的 `lovespace-frontend/`，120 个文件，`src` 12,661 行 / 57 个 `.tsx`
 > 设计基准：`lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json`
 
@@ -81,6 +81,29 @@
 - **ESLint 渐进启用**：`no-restricted-imports`（antd / `@ant-design/*` / 图标库 / 表单库 / 日历库）为 `error`，但先作用于新增 V2 目录（design / components/ui / common / layout / feature / app / hooks / lib / styles）；存量 `pages/` 与 `components/` 顶层 53 个文件仍在 P3–P6 清零，**P6 提升为全局**，避免 lint 长期红灯。
 - **P1 未覆盖项**：13 个表单迁移（P3）、页面 `useQuery` 迁移（P3）、`app/router.tsx` / `ErrorBoundary.tsx` / 布局壳 / `lib/{ws,sse,upload,format,env}.ts` / 领域 types / 单测（P2–P6）；`/showcase` 目前由 `main.tsx` 条件渲染，P2 收敛进路由表。
 - 提交：`028851e`（tokens / 图标生成器、D5 字体、配置、脚本、README）、`d129510`（自建组件、useForm、Showcase、Provider 装配）；文档写回为第三次提交，均仅 commit、未 push。
+
+### 1.3 P2–P6 实测与执行口径（2026-11-09）
+
+**门禁实测**
+
+| 项 | 结果 |
+|---|---|
+| `npm run build` | **通过**（7.16s；无 TS 错误；`dist/assets` 主包 86 kB、react 161 kB、query 42 kB、echarts 1,013 kB 独立按需加载） |
+| `npm run lint` | **0 problem**（原 15 个 prettier warning 随旧文件删除消失） |
+| `npm run check:colors` | **通过**（相对 `main` 118 个改动文件新增行 + 12 个新文件，新增 hex / rgba **0** 处） |
+| antd 归零 | `grep -rn "from 'antd'\|@ant-design" src` = **0**（仅注释提及）；`package.json` 依赖已移除 |
+| 端点回归 | 73 个唯一端点字符串 diff **0**；`services/loveQa.ts` 仅把 SSE 解析移入 `lib/sse.ts` 并保留同名导出 |
+| 视觉 | 画板 02 首页 1440×960 与 1280 双档截图核对通过；画板 01 登录页 1440 截图核对通过；<1280 横向滚动不塌陷；其余页面按同一 token 实现，尚未逐页截图留档 |
+
+**P2–P6 实现口径（不改变 D1–D6）**
+
+- **D1 口径修订**：设计稿图标由 `<use href="#pN">` + 内联 `<ellipse>` 多图层组合，单层提取只能得到碎片；改为按画板语义重绘 13 个描边图标（24×24 / 1.8 描边 / `currentColor`），仍由 `scripts/extract-icons.mjs` 生成并校验 13 个设计稿节点存在；新增 `pin`，共 **45** 个。D1 结论（零图标库、自建 `design/icons.ts`）不变。
+- **令牌「记住我」**：勾选写 `localStorage`、不勾选写 `sessionStorage`，key 仍为 `lovespace_token`，读写收敛到 `lib/token.ts`（http 拦截器、authStore、WS 均复用）。
+- **登录方式**：后端仅有手机号登录端点，页面按「手机号」实现，未按画板写「手机号 / 邮箱」。
+- **私信快捷发送**：`SendMessagePayload.messageType` 冻结为 `text`，画板的「从相册选一张 / 分享位置」改为三条文字短语。
+- **后台配置**：8 份配置合并为 `pages/admin/configs.tsx`（与本节 `adminConfigs/*.ts` 一一对应）；`AdminCrudPage` 承担分页/搜索/行操作/确认弹窗。
+- **提醒偏好**：仅存本机 `ls_profile_prefs`，站内推送待后端接入；「修改密码 / 导出」为明确提示（无对应端点）。
+- **未落地**：单测（`useForm` 校验、queryKeys、13 表单）与 CI；`/showcase` 保留；字体冗余 woff 未瘦身；后台「计划」页任务/消费子表未展开。
 
 ---
 
@@ -384,7 +407,7 @@ D1/D5 新增资源（`design/icons.ts`、Fontsource 字体分片由 Vite 输出�
 | **P5** | admin 11 页 + `/emotion`（D4 无设计稿） | 6.11/6.10 | CRUD 10/10 功能回归；`AdminCrudPage` 覆盖 10 页；ECharts 色值 token 化；不纳入画板视觉验收 |
 | **P6** | 清理、lazy 分包、a11y、测试、文档、删除 antd | 6.1/6.2/6.4 | 第 10 节全部通过 |
 
-> **阶段状态（2026-11-09）**：P0 ✅ 已完成（实测见第 1.1 节）· P1 ✅ 已完成（实测见第 1.2 节）· **P2 下一步** · P3–P6 未开始。
+> **阶段状态（2026-11-09）**：P0 ✅（1.1 节）· P1 ✅（1.2 节）· P2–P6 ✅（1.3 节，含口径与遗留项）。
 
 ---
 

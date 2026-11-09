@@ -1,68 +1,86 @@
 # 待办追踪
 
-> 用途：新会话的**续接点**与阶段看板。逐文件任务明细以 [FRONTEND_REFACTOR_V2_CHECKLIST.md](./FRONTEND_REFACTOR_V2_CHECKLIST.md) 为唯一权威源（167 个勾选项），本文件不复制明细。
+> 用途：新会话的**续接点**与阶段看板。逐文件任务明细以 [FRONTEND_REFACTOR_V2_CHECKLIST.md](./FRONTEND_REFACTOR_V2_CHECKLIST.md) 为唯一权威源。
 > 标记：`- [ ]` 未开始 · `- [x]` 已完成 · 进行中在条目后标 `← 进行中`。
 > 写回规则：开始/完成一项就更新本文件；产生实质改动就追加 [CHANGELOG.md](./CHANGELOG.md)；决策变化同步 `decisions.md` 与 [SESSION_BOOTSTRAP.md](./SESSION_BOOTSTRAP.md)。
 
-## 一、当前焦点：前端 V2 重构 P2（下一步）
+## 一、当前焦点：联调验收与工程化补齐（重构主线已完成）
 
-P1 已于 2026-11-09 完成并通过全部门禁（提交 `028851e` / `d129510`，详见 [CHANGELOG.md](./CHANGELOG.md) 会话 E）。下一步按清单第 6.3/6.8/6.10 节执行 **P2**：布局壳（240px 侧栏 + 64px 顶栏 + 48px 页边距）+ 首页样板（画板 02）+ 首个 `useQuery` 样板、D3 视口基准落地；门禁见清单第 7 节 P2 行（**视觉验收关**：1440/1280 双档截图、9 项导航逐项比对、<1280 不塌陷）。
+**P0–P6 已于 2026-11-09 全部落地**：antd 物理移除、24 路由分包、主包 86 kB、lint 0 problem、新增硬编码色值 0、73 端点 diff 0。下一步不是继续重写页面，而是：
 
-### P1 已完成（2026-11-09）
+1. 连本地后端（`127.0.0.1:8081`）做**端到端冒烟**：登录 → 首页 → 时间轴（写/赞/评）→ 相册（建/传/收藏/删除）→ 私信（WS 实时 + 定时 + 撤回）→ 计划（任务/消费/进度）→ 纪念日 → 问答（SSE 流式 + 知识库入库）→ 个人中心 → 后台 9 页。
+2. 逐页对照 13 个画板做视觉复核（本次已核 02 首页 1440/1280、01 登录 1440，其余页面按同一 token 实现，尚未逐页截图留档）。
+3. 补工程化欠账：单测、CI、ESLint/Prettier 在 CI 中固化。
 
-- [x] `scripts/gen-tokens.mjs` 由 `变量信息.json` 生成 `design/tokens.css` / `tokens.ts` / `README.md`；`tailwind.config.js` 全量映射 tokens，不新增 screens。
-- [x] `scripts/extract-icons.mjs` 从设计稿抽取 13 个图标 + 31 个语义几何图标 = **44 个** `design/icons.ts`；`common/Icon.tsx` 统一 `currentColor`。
-- [x] D5 Fontsource 本地自托管（4 字重 × 中文/西文），`index.html` 删除 Google Fonts 并改 title「小满」；README 补 OFL-1.1 许可。
-- [x] 第 5 节 P1 自建组件 22 个 + `common/` 5 个 + D6 `useForm` / 原生 DatePicker / Switch + `AsyncBoundary` 四态；`ToastProvider` / `ConfirmProvider` 装配。
-- [x] `components/ui/_showcase.tsx` 对照 `00 规范`，1440 视口截图核验五项基准通过；`/showcase` 临时接线（P2 收敛）。
-- [x] ESLint 禁 antd / 图标 / 表单 / 日历库（新增 V2 目录 error）+ `npm run check:colors` 色值检查脚本。
-- [x] P1 门禁：build 通过、lint 0 error（15 个既有 warning 无新增）、新增硬编码色值 0、Google Fonts 命中 0、73 端点 diff 0。
+### P6 已完成（2026-11-09）
 
-### P0 已完成（2026-11-09）
+- [x] `antd` / `@ant-design/cssinjs` 物理移除，`src` 内 antd import 归零。
+- [x] ESLint `no-restricted-imports` 提升为全局。
+- [x] 24 个路由 `React.lazy` + `Suspense`；`manualChunks` 拆 react / echarts / query；主包 2,725 kB → 86 kB。
+- [x] 删除 7 个未引用静态资源与 `src/assets`、`src/layouts`、`src/theme` 残留；新增 `npm run typecheck`。
+- [x] 门禁：build 7.16s、lint 0 problem、check:colors 0、端点 diff 0。
 
-- [x] 在**根目录** `meng-lovespace` 创建 `refactor/ui-v2`（`main` 保持 `c4283b5` 未改动，作回滚基线）。
-- [x] `npm ci` 建立旧依赖基线（npmmirror 返回 400 → 临时改用 npmjs registry），跑 `npm run build` / `npm run lint`，结果回填清单第 1.1 节。
-- [x] 按清单第 0.1 节新增 `@tanstack/react-query@^5`、`@fontsource/noto-sans-sc`、`@fontsource/outfit`，`npm install` 生成新 lock；**`antd` / `@ant-design/cssinjs` 物理移除经确认延后至 P6**（53 个文件仍 import antd，提前删除会破坏 build 门禁；终态不变）。
-- [x] 装配 `QueryClientProvider`（D2，401 清缓存）。
-- [x] 冻结契约层：`services/` + `types/` 单独提交 `b031660`，73 个端点 diff 为 0。
-- [x] 抽取 `services/message.ts`，把 `Chat.tsx` 直连的 5 个 `/api/v1/messages` 接口收回 service 层。
-- [x] P0 门禁：`npm run build` 通过、端点 diff 0、lock 中 3 个新依赖与第 0.1 节一致。
+### P5 已完成（2026-11-09）
+
+- [x] `AdminCrudPage` 通用模板 + `configs.tsx` 8 份配置，覆盖 9 个后台页（用户/情侣/时间轴/相册/私信/计划/纪念日/问答）。
+- [x] 相册后台照片子列表、问答后台文档/会话双 Tab、仪表盘统计卡。
+- [x] `/emotion` 重绘，ECharts 23 处 hex 改为 `design/tokens.ts`。
+
+### P4 已完成（2026-11-09）
+
+- [x] 问答页三栏重绘（会话 / SSE 流式对话 / 知识库 + 推荐问题）。
+- [x] SSE 解析移入 `lib/sse.ts` + `hooks/useSseChat.ts`（卸载中止）；WS `lib/ws.ts` + `hooks/useChatSocket.ts`（指数退避、卸载清理、`setQueryData`）。
+- [x] 分片上传 3 路并发 + 重试 + 取消 + 进度 + 失败清理 key。
+
+### P3 已完成（2026-11-09）
+
+- [x] 画板 01/03/04/05/06/07/08/10/11/12 全部重绘；`/album/:albumId` 新增。
+- [x] 服务端列表缓存全部改为 Query（`useQuery` / `useInfiniteQuery`），页面无 `useState` 列表缓存。
+- [x] 13 个表单迁移至 `useForm`（登录、注册、回忆、相册名、照片信息、计划、任务、消费、纪念日、资料、改开始日、接受邀请、后台登录）。
+
+### P2 已完成（2026-11-09）
+
+- [x] 布局壳（240/64/48、9 项导航、无 Footer、`min-width:1280`）、`app/router.tsx` + 守卫、`ErrorBoundary`。
+- [x] 画板 02 首页样板 + 首个 `useQuery`；`/` → `/couple`。
+- [x] 1440×960 与 1280 双档截图核对；<1280 横向滚动不塌陷。
+
+### P0 / P1（2026-11-09，详见 CHANGELOG 会话 D/E）
+
+- [x] 分支 / 旧依赖基线 / 3 个新依赖 / Query 装配 / 契约冻结（`b031660`）。
+- [x] tokens 生成器、45 图标、22 个自建组件、D5 字体、D6 useForm、Showcase（`028851e` / `d129510`）。
 
 ## 二、阶段看板（P0–P6）
 
 | 阶段 | 内容 | 门禁摘要 | 状态 | 完成日期 |
 |---|---|---|---|---|
-| P0 | 分支 / 基线 / 依赖 / Query / 契约冻结 / message service | build 通过；73 端点 diff 0；`main` 未改动 | **已完成** | 2026-11-09 |
-| P1 | tokens、自建 UI 组件、图标、字体、Showcase、ESLint 禁 antd | Showcase 对照 `00 规范`；0 处硬编码色值；无 Google Fonts 请求 | **已完成** | 2026-11-09 |
-| P2 | 布局壳 + 首页样板（画板 02）+ 首个 `useQuery` | **视觉验收关**：1440/1280 双档截图、240px 侧栏、64px 顶栏、9 项导航 | **下一步** | — |
-| P3 | 画板 01/03–08/10–12 逐页重绘 + 全量 Query 迁移 + 13 表单 | 每页对画板；服务端列表 `useState` 缓存 = 0；无 antd import | 未开始 | — |
-| P4 | 复杂页 09 + WS/SSE 缓存同步 + 分片上传修复 | SSE 增量写缓存、WS 重连卸载清理、上传取消/重试/续传 key 清理 | 未开始 | — |
-| P5 | admin 11 页 + `/emotion` | CRUD 10/10 回归；`AdminCrudPage` 覆盖；ECharts token 化 | 未开始 | — |
-| P6 | 清理、lazy 分包、a11y、测试、文档、删除 antd | 清单第 10 节全部通过 | 未开始 | — |
+| P0 | 分支 / 基线 / 依赖 / Query / 契约冻结 | build 通过；73 端点 diff 0 | **已完成** | 2026-11-09 |
+| P1 | tokens、组件库、图标、字体、Showcase | 0 硬编码色值；无 Google Fonts | **已完成** | 2026-11-09 |
+| P2 | 布局壳 + 首页样板 + 首个 useQuery | 1440/1280 双档；9 导航；`/` 重定向 | **已完成** | 2026-11-09 |
+| P3 | 10 个画板页 + Query 迁移 + 13 表单 | 每页对画板；列表 useState 缓存 0 | **已完成** | 2026-11-09 |
+| P4 | 画板 09 + WS/SSE + 分片上传 | SSE 增量、WS 清理、上传取消/重试/清理 | **已完成** | 2026-11-09 |
+| P5 | 后台 9 页 + `/emotion` | AdminCrudPage 覆盖；ECharts token 化 | **已完成** | 2026-11-09 |
+| P6 | 清理、lazy 分包、a11y、删除 antd | antd=0；主包 86 kB；lint 0 | **已完成**（测试/CI 除外） | 2026-11-09 |
 
-## 三、已完成（仓库与文档 / P0）
+## 三、已完成（仓库与文档）
 
-- [x] 移除三个子仓库 `.git`，工作区只保留父仓库；历史完整备份在工作区外，远端仓库未动。
-- [x] 优化清单迁入 `lovespace-memory/` 并修正 7 处过时表述，现可进 Git。
-- [x] 建立 `SESSION_BOOTSTRAP.md` / `CHANGELOG.md` / `TODO.md`，并更新 `INDEX.md` 路由。
-- [x] P0 全部 7 项完成、门禁通过，代码提交至 `refactor/ui-v2`（`e77170f` / `b031660`）；仅 commit、未 push。
-- [x] P1 全部 7 项完成、门禁通过，代码提交至 `refactor/ui-v2`（`028851e` / `d129510`）；`main` 保持 `c4283b5`，仅 commit、未 push。
+- [x] 单仓库改造、`lovespace-memory/` 迁入 Git、四份上下文文档建立。
+- [x] P0–P6 代码提交：`e77170f` / `b031660`（P0）、`028851e` / `d129510`（P1）、`26ac2ab`（P2）、`49c15b7` / `52c9583`（P3）、`5a51128`（P4）、`6883a1d`（P5）、`0c8c038`（P6）；`main` 保持 `c4283b5`，均**仅 commit、未 push**。
 
 ## 四、其他待办（非重构主线）
 
-- [x] **会话 C 文档提交**：4 个新文档 + `INDEX.md` 修改提交至父仓库 `main`（`c4283b5`）；**仅 commit、未 push**。
-- [ ] 决定工作区外备份目录 `.meng-lovespace-git-backup-20261109` 的保留期限（确认不再需要历史后可删除）。
-- [ ] 处理工作区外残留目录 `.meng-lovespace-nm-bak-20261109`（P0 首次失败安装的 `node_modules` 残留，约 1.3 MB，确认后可删除）。
-- [ ] P6 阶段物理移除 `antd` / `@ant-design/cssinjs`，并清零 53 个文件的 antd import（P0 经确认延后，终态不变）。
-- [ ] P2 把 `/showcase` 的临时接线从 `main.tsx` 收敛进 `app/router.tsx`（P1 为验收条件渲染）。
-- [ ] P6 把 `eslint.config.js` 的 `no-restricted-imports` 由「新增 V2 目录」提升为全局（存量 pages 清零后）。
-- [ ] 可选：字体产物瘦身 —— Fontsource CSS 同时声明 woff + woff2，`dist/` 中 8 个 woff 不会被浏览器请求；如需减小包体可改自定义 `@font-face` 只引 woff2。
-- [ ] 清理工作区外 P1 验收临时产物：`.meng-lovespace-showcase-p1-*.png`、`.meng-lovespace-crop.html`、`.meng-edge-headless-*`（均在 `D:/Projects/myself-projects/`，非仓库内容）。
+- [ ] **单测（P6 未完成部分）**：`useForm`（required / 手机号 / 邮箱 / 密码 / 日期区间 / 金额）、`queryKeys` 唯一性、13 个表单提交回归；需先选定 vitest 并新增 devDependency。
+- [ ] **CI**：GitHub Actions 跑 `npm ci`（需 `--registry=https://registry.npmjs.org --replace-registry-host=always`）+ `typecheck` / `lint` / `build` / `check:colors`。
+- [ ] **逐页视觉留档**：13 个画板逐页截图（现仅 01 登录、02 首页已核），建议连后端后用真实数据补齐。
+- [ ] 后台「计划」页的任务/消费子列表（`fetchAdminPlanTasks` / `fetchAdminPlanExpenses` 已存在，页面尚未展开子表）。
+- [ ] `/showcase` 开发验收页是否保留：当前可从 `/showcase` 访问，P6 未删除。
+- [ ] 字体产物瘦身：`dist/` 中 8 个 woff 不会被浏览器请求（Fontsource 双格式声明），可改自定义 `@font-face` 只引 woff2。
+- [ ] 可选：`@fontsource` 只保留 400/600 两字重，进一步压缩首屏体积（当前中文 4 字重各约 1.1 MB）。
+- [ ] 工作区外残留：`.meng-lovespace-git-backup-20261109`、`.meng-lovespace-nm-bak-20261109`、`.meng-edge-*`、`.meng-*.png`、`.meng-board02.*`（均非仓库内容，确认后可删）。
 - [ ] 安全项：后端 `application.yml` 明文数据库凭据脱敏，并在仓库公开前清理 Git 历史。
-- [ ] 工程化欠账（重构外）：无测试 / CI / `.env.example` / ErrorBoundary / lazy 分包；已由清单 P6 覆盖。
+- [ ] 「记住我」新语义（sessionStorage）需在联调时验证：关闭标签页后应要求重新登录。
 
 ## 五、阻塞
 
-- 无硬阻塞。P0 / P1 已完成，P1 产物（tokens、44 图标、22 个自建组件、useForm、Showcase）可直接供 P2 使用；P2 前置是布局壳与 1440/1280 双档视觉验收能力。
-- 环境备忘 1：lock 中 391 个 tarball 指向 `registry.npmmirror.com` 且当前返回 400，`npm ci` / `npm install` 需追加 `--registry=https://registry.npmjs.org --replace-registry-host=always`；详见清单第 1.1 节。
-- 环境备忘 2：本机设置了 `HTTP_PROXY` / `HTTPS_PROXY`，本地验收需 `curl --noproxy '*' http://localhost:5173/...`；浏览器无头截图需 `--no-proxy-server`。详见清单第 1.2 节。
+- 无硬阻塞。前端已不依赖 antd，可在无后端时构建；端到端冒烟需本地后端 8081 + Redis + MySQL + Milvus（问答/情感分析依赖）。
+- 环境备忘 1：lock 中部分 tarball 仍指向 `registry.npmmirror.com` 且当前返回 400，`npm ci` / `npm install` 需追加 `--registry=https://registry.npmjs.org --replace-registry-host=always`。
+- 环境备忘 2：本机 `HTTP_PROXY` / `HTTPS_PROXY` 会让 `127.0.0.1` 请求返回 502，本地验收用 `curl --noproxy '*'`，无头浏览器加 `--no-proxy-server`。

@@ -5,14 +5,14 @@
 
 ## 一、30 秒速览
 
-| 项 | 当前值（2026-11-09，会话 E 后） |
+| 项 | 当前值（2026-11-09，会话 F 后） |
 |---|---|
 | 仓库 | 根目录 `meng-lovespace` 为**唯一 Git 仓库**；工作分支 `refactor/ui-v2`，`main` 保持 `c4283b5` 作回滚基线；`origin` = `https://github.com/amateur-M/meng-lovespace.git` |
-| 最近提交 | `main` = `c4283b5`；`refactor/ui-v2` 上 P0 三次（`e77170f` / `b031660` / `03cdf84`）+ P1 两次（`028851e` / `d129510`），文档写回另有一次提交（见 `git log`）。聚合提交 `0d92c2d` 是前端源码基线内容；均仅 commit、未 push |
+| 最近提交 | `main` = `c4283b5`；`refactor/ui-v2` 已推进到 P6：`e77170f`/`b031660`（P0）、`028851e`/`d129510`（P1）、`26ac2ab`（P2）、`49c15b7`/`52c9583`（P3）、`5a51128`（P4）、`6883a1d`（P5）、`0c8c038`（P6）。均仅 commit、未 push |
 | 产品 | LoveSpace 情侣向全栈应用：认证 / 情侣绑定 / 时间轴 / 相册 / 私信 / 共同计划 / 纪念日 / AI 能力 / admin 后台 |
-| 当前主线 | **前端 V2 重构**：P0（分支 / 基线 / 依赖 / Query / 契约冻结）与 P1（tokens / 44 图标 / 22 个自建 UI 组件 / D5 字体 / D6 useForm / Showcase）均已完成且门禁全通过；P2–P6 待执行 |
-| 下一步 | 执行 P2（布局壳 + 画板 02 首页样板 + 首个 `useQuery` + 1440/1280 双档视觉验收），见 [TODO.md](./TODO.md) |
-| 执行口径 | `antd` / `@ant-design/cssinjs` 物理移除延后至 **P6**（53 个文件仍 import antd）；`no-restricted-imports` 先在新增 V2 目录生效，P6 提升为全局。「完全移除 antd」终态与 D1–D6 均不变 |
+| 当前主线 | **前端 V2 重构 P0–P6 已全部落地**：antd 物理移除、24 路由 lazy 分包（主包 86 kB）、13 个画板页 + 后台重绘、Query 全量迁移、WS/SSE 与分片上传修复；lint 0 problem、新增硬编码色值 0、73 端点 diff 0 |
+| 下一步 | **联调验收与工程化补齐**（连后端端到端冒烟、逐页视觉留档、单测与 CI），见 [TODO.md](./TODO.md) 第一/四节 |
+| 执行口径 | antd 已移除（`src` 内 import 归零，仅注释提及）；`no-restricted-imports` 已全局生效。单测与 CI 是唯一未落地的 P6 项 |
 | 设计基准 | `lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json` |
 | 后端契约 | **冻结**：73 个唯一 `/api/v1` 端点、约 90 处调用点（P0 复核 diff 0），另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
 
@@ -107,18 +107,18 @@
 | 目录 | 内容 |
 |---|---|
 | `lovespace-backend/` | Spring Boot 3.4.x 多模块 Maven（Java 21）：`lovespace-common` / `lovespace-user` / `lovespace-ai`；接口前缀 `/api/v1` |
-| `lovespace-frontend/` | React 18 + Vite 5 + TS 5.9 + Tailwind 3 + Zustand 4 + axios + ECharts；基线 120 文件 / `src` 12,661 行 / 57 个 tsx / 24 个路由页；P0 新增 5 个文件（Query 装配 3 + 契约层 2）；P1 新增 40 个文件（design / scripts / components/ui / common / hooks / styles / lib），`src` 现约 160 文件。antd 暂留至 P6 移除 |
+| `lovespace-frontend/` | React 18 + Vite 5 + TS 5.9 + Tailwind 3 + Zustand 4 + TanStack Query 5 + axios + ECharts；零 UI 组件库（antd 已移除）。结构：`app/`（router/providers/ErrorBoundary/navigation）、`components/{ui,common,layout,feature}`、`design/`、`hooks/`、`lib/`、`pages/{album,chat,plan,loveqa,admin}`、`services/`、`stores/`、`styles/`、`types/`、`utils/` |
 | `lovespace-memory/` | 本目录：项目上下文文档（进 Git） |
 | `lovespace-ui/` | 设计稿与 token 源文件（无独立仓库） |
 
 **已知风险 / 前置条件**
 
 - 旧依赖基线已实测（会话 D）：`npm run build` / `lint` 均通过（lint 15 个既有 prettier 警告）；`npm ci` 在本环境需临时指定 npmjs registry（lock 中 391 个 tarball 指向 npmmirror 且返回 400），详见清单第 1.1 节。P1 复核 build / lint / 色值检查仍全通过，warning 数未增加。
-- P1 已建但**尚未被页面消费**：`components/ui/*`、`common/*`、`hooks/useForm.ts`、`design/tokens.*` / `icons.ts` 目前只有 `/showcase` 使用；P2 起逐页替换存量 antd。`app/router.tsx` / `ErrorBoundary.tsx` / 布局壳 / `lib/{ws,sse,upload,format,env}.ts` / 领域 types 仍未建立（清单第 6.12 节）。
-- `/showcase` 由 `main.tsx` 条件渲染（P1 临时接线），P2 路由改造时必须收敛，避免遗留分支。字体产物中 8 个 woff 为 Fontsource CSS 冗余声明，浏览器只请求 woff2。
+- P2–P6 已全部被页面消费：`components/ui/*`、`common/*`、`hooks/useForm.ts`、`design/tokens.*` / `icons.ts`、`lib/{ws,sse,env,format,api,token}.ts`、`app/{router,ErrorBoundary}.tsx`、`components/layout/*` 均已接入；`lib/upload.ts` 与 `hooks/useAsyncList.ts`、`hooks/useAdminList.ts` 未单独建文件（上传逻辑在 `services/mediaChunkUpload.ts`，后台列表在 `AdminCrudPage` 内）。
+- `/showcase` 已收敛为正式路由（`/showcase`，lazy），仍保留作开发验收页；是否删除待定。字体产物中 8 个 woff 为 Fontsource CSS 冗余声明，浏览器只请求 woff2。
 - 本机 `HTTP_PROXY` / `HTTPS_PROXY` 会让 `127.0.0.1` 请求返回 502；本地验收用 `curl --noproxy '*' http://localhost:5173/...`，无头浏览器加 `--no-proxy-server`。
 - P0 已补：`services/http.ts` 增加 401 响应拦截器（清 token + `queryClient.clear()` + 跳转）；`Chat.tsx` 5 个直连接口已收回 `services/message.ts`。**仍未处理**：无 token 刷新机制、WS 重连定时器未清理、`AILoveQA.tsx` 1321 行（P4 专项）。
-- `@ant-design/icons` 被 22 个文件引用但未在 `package.json` 声明，靠 antd 传递依赖生效；P6 移除 antd 时必须清零。
+- 图标已全部来自 `design/icons.ts`（45 个），无图标库依赖；D1 实现口径修订为「按画板语义重绘 13 个描边图标」（设计稿图标为多图层组合，单层 path 提取会得到碎片）。
 - 后端 `lovespace-user/src/main/resources/application.yml` 含明文数据库凭据，已随 `0d92c2d` 进入 Git 历史；若仓库公开需脱敏并清理历史（**具体值不在本目录记录**）。
 - 设计稿图片均为渐变占位块，真实照片待产品提供；清单中按占位实现，不视为还原缺陷。
 

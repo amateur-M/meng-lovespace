@@ -6,6 +6,20 @@
 
 ## 2026-11-09
 
+### 会话 F · 前端 V2 重构 P2–P6 执行（P2/P3/P4/P5/P6 全部落地）
+
+- [前端] **P2 布局壳与首页样板**（`26ac2ab`）：新增 `app/router.tsx`（`RequireAuth` / `RequireAdmin` 守卫、`/` → `/couple`、`/showcase` 收敛进路由表）与 `app/ErrorBoundary`；新增 `components/layout/{AppShell,Sidebar,Topbar,PageHeader,AdminShell,AuthShell}.tsx`，固定 240px 侧栏 + 64px 顶栏 + 48px 页边距、9 项主导航、无 Footer，根容器 `min-width:1280px`（D3）；首页按画板 02 重绘（428 天 hero、4 快捷入口、最近回忆、下一个纪念日、本周一起做），首个 `useQuery` 样板；新增 `lib/{env,format,api}.ts` 与 `hooks/{useCouple,useTimeline,useMemorial,usePlans}.ts`。
+- [决策] **D1 图标实现口径修订（D1 结论不变）**：设计稿图标是多图层组合（`<use href="#pN">` + 内联 `<ellipse>` 绝对定位），P1 单层 path 提取只能得到碎片（「时间轴」只剩一根竖线）。改为按画板语义重绘 13 个描边图标（24×24 / `currentColor` / 1.8 描边），仍由 `scripts/extract-icons.mjs` 生成并校验 13 个设计稿节点存在；图标总数 44 → **45**（新增 `pin`）。
+- [前端] **P3 页面重绘**（`49c15b7` / `52c9583`）：Auth（画板 01，登录/注册合并 Tab，`AuthShell` 左右分栏）、时间轴（03，按月分组 + 全部/照片/文字筛选 + 点赞评论 + 编辑删除）、相册（04/05，`/album/:id` 详情、幻灯片、收藏、照片信息编辑）、私信（06，`useInfiniteQuery` 会话流 + WS 增量 + HTTP 降级）、共同计划（07，列表/详情/任务/消费，任务完成度回写 progress）、纪念日（08，倒计时 + 照片墙 + 列表）、AI 情书（10，三步选择 + 复制/保存到时间轴）、个人中心（11）、消息（12）。
+- [前端] **P4 恋爱问答与实时通道**（`5a51128`）：问答页按画板 09 重绘为三栏（会话 / 流式对话 / 知识库与推荐问题）；SSE 解析移入 `lib/sse.ts`，新增 `hooks/useSseChat.ts`（`AbortController` 卸载中止），`services/loveQa.ts` 保留同名导出、端点与事件格式不变；新增 `lib/ws.ts`（指数退避、卸载清理、关闭后不再发送）与 `hooks/useChatSocket.ts`，WS 消息 `setQueryData` 写缓存。
+- [前端] **P4 分片上传修复**：`uploadMediaResumable` 改为 3 路并发 + 每片 3 次指数退避重试 + `AbortSignal` 取消 + 百分比进度；取消保留续传 key、其它失败清理 key；`MediaUploader` 增加取消与进度，时间轴/相册上传接入 `signal`。
+- [前端] **P5 后台与情感洞察**（`6883a1d`）：新增 `AdminCrudPage` 通用模板 + `configs.tsx` 8 份配置，覆盖 10 个 CRUD 页；相册后台行点击查看照片子列表；问答后台文档/会话双 Tab；`AdminLogin` / `AdminForbidden` / `AdminDashboard` 用自建组件重绘；`/emotion` 重绘并清零 23 处 ECharts hex（改用 `design/tokens.ts`）。
+- [前端] **P6 移除 antd 与分包**（`0c8c038`）：`antd` / `@ant-design/cssinjs` 物理移除（`src` 内 antd import 归零，仅注释提及）；ESLint `no-restricted-imports` 提升为全局；24 个路由改 `React.lazy` + `Suspense`，`vite.config.ts` 增加 `manualChunks`（react / echarts / query）与 `@` 别名；**主包 2,725 kB → 86 kB**，ECharts 独立 1,013 kB 按需加载；删除 7 个未引用静态资源、`src/assets`、`src/layouts`、`src/theme` 残留；新增 `npm run typecheck`。
+- [门禁] **P2–P6 实测**：`npm run build` 通过（7.16s）；`npm run lint` **0 problem**（原 15 个 prettier warning 随旧文件删除一并消失）；`npm run check:colors` 新增硬编码色值 **0**；`grep antd src` 业务代码 **0**；`/` → `/couple` 生效；1440×960 与 1280 两档截图核对布局（首页、登录页）；<1280 横向滚动不塌陷；73 个端点字符串 diff **0**（`services/` 仅组织调整，路径与 payload 未变）。
+- [决策] **契约与实现口径（不改变冻结项）**：①「记住我」勾选写 `localStorage`、不勾选写 `sessionStorage`，key 仍为 `lovespace_token`，读写收敛到 `lib/token.ts`；②登录页只支持手机号（后端无邮箱登录端点，未按画板写「手机号/邮箱」）；③私信快捷发送改为三条文字短语（`SendMessagePayload.messageType` 冻结为 `text`，未做图片/位置消息）；④后台 8 份配置合并为单文件 `pages/admin/configs.tsx`（与清单 `adminConfigs/*.ts` 一一对应）；⑤提醒偏好仅存本机 `ls_profile_prefs`，站内推送待后端接入。
+- [文档] 未做（遗留）：单测（`useForm` 校验、queryKeys、13 表单）与 CI 未落地；`/showcase` 仍保留为开发验收页；字体产物仍含 8 个冗余 woff（可于后续瘦身）。详见 [TODO.md](./TODO.md) 第四节。
+
+
 ### 会话 E · 前端 V2 重构 P1 执行
 
 - [前端] **token 单一来源落地**：新增 `scripts/gen-tokens.mjs`，读 `lovespace-ui/变量信息.json` 生成 `src/design/tokens.css`（17 色 / 4 间距 / 5 圆角 / 6 字级 / 1 阴影的 CSS 变量）、`tokens.ts`（ECharts / 内联计算用）与 `design/README.md`；两个生成脚本末尾调用 Prettier API 格式化产物，保证 `gen:*` 后 lint 不新增告警。`tailwind.config.js` 的 `theme.extend` 全部映射到 CSS 变量（colors / spacing / borderRadius / fontSize / fontFamily / boxShadow），**不新增 screens**（D3）。
