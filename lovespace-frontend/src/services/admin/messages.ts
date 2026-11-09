@@ -20,10 +20,9 @@ export async function fetchAdminMessages(params: {
   page?: number
   pageSize?: number
 }) {
-  const { data } = await http.get<ApiResponse<AdminPage<AdminMessage>>>(
-    '/api/v1/admin/messages',
-    { params },
-  )
+  const { data } = await http.get<ApiResponse<AdminPage<AdminMessage>>>('/api/v1/admin/messages', {
+    params,
+  })
   return data
 }
 

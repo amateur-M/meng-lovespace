@@ -1,69 +1,96 @@
-import { Button, Card, Form, Input, message } from 'antd'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Card } from '../../components/ui/Card'
+import { Button } from '../../components/ui/Button'
+import { Field } from '../../components/ui/Field'
+import { Form } from '../../components/ui/Form'
+import { Input } from '../../components/ui/Input'
+import { useToast } from '../../components/ui/Toast'
+import { Icon } from '../../components/common/Icon'
+import { useForm } from '../../hooks/useForm'
 import { useAuthStore } from '../../stores/authStore'
 import { isAdminUser } from '../../utils/adminRole'
 
-const CN_MOBILE = /^1[3-9]\d{9}$/
-
-type FormValues = {
-  phone: string
-  password: string
-}
-
+/** 后台登录（D4：无设计稿，沿用 D6 表单） */
 export default function AdminLogin() {
   const navigate = useNavigate()
+  const toast = useToast()
   const login = useAuthStore((s) => s.login)
   const fetchProfile = useAuthStore((s) => s.fetchProfile)
+  const [error, setError] = useState<string | null>(null)
 
-  const onFinish = async (values: FormValues) => {
-    const phone = values.phone.replace(/\D/g, '')
-    try {
-      await login(phone, values.password)
+  const form = useForm({
+    initialValues: { phone: '', password: '' },
+    rules: {
+      phone: {
+        required: '请输入手机号',
+        pattern: { value: /^1[3-9]\d{9}$/, message: '请输入有效的 11 位手机号' },
+      },
+      password: { required: '请输入密码' },
+    },
+    onSubmit: async (values) => {
+      setError(null)
+      await login(values.phone, values.password)
       await fetchProfile()
       const user = useAuthStore.getState().user
       if (!isAdminUser(user?.role)) {
         await useAuthStore.getState().logout()
-        message.error('该账号无管理员权限')
+        setError('该账号没有管理员权限')
         return
       }
-      message.success('登录成功')
-      navigate('/admin')
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : '登录失败')
-    }
-  }
+      toast.success('登录成功')
+      navigate('/admin', { replace: true })
+    },
+  })
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-50 px-4">
-      <Card title="管理员登录" className="w-full max-w-md">
-        <Form layout="vertical" onFinish={onFinish} autoComplete="off">
-          <Form.Item
-            label="手机号"
-            name="phone"
-            rules={[
-              { required: true, message: '请输入手机号' },
-              {
-                validator: (_, v) => {
-                  const d = (v as string)?.replace(/\D/g, '') ?? ''
-                  if (!d) return Promise.reject(new Error('请输入手机号'))
-                  if (!CN_MOBILE.test(d))
-                    return Promise.reject(new Error('请输入有效的 11 位手机号'))
-                  return Promise.resolve()
-                },
-              },
-            ]}
+    <div className="flex min-h-screen min-w-[1280px] items-center justify-center bg-canvas px-page">
+      <Card padding="lg" className="w-full max-w-md">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 items-center justify-center rounded-card bg-ink text-surface"
           >
-            <Input placeholder="11 位手机号" maxLength={13} autoComplete="tel" />
-          </Form.Item>
-          <Form.Item
-            label="密码"
-            name="password"
-            rules={[{ required: true, message: '请输入密码' }]}
-          >
-            <Input.Password placeholder="请输入密码" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" className="w-full">
-            登录管理后台
+            <Icon name="settings" size={20} />
+          </span>
+          <div>
+            <h1 className="text-cardTitle text-ink">管理员登录</h1>
+            <p className="text-caption text-muted">小满 · 后台管理系统</p>
+          </div>
+        </div>
+
+        <Form className="mt-6" onSubmit={form.handleSubmit} noValidate>
+          <Field label="手机号" htmlFor="admin-phone" required error={form.errors.phone}>
+            <Input
+              id="admin-phone"
+              type="tel"
+              inputMode="tel"
+              maxLength={11}
+              autoComplete="tel"
+              placeholder="11 位手机号"
+              {...form.getInputProps('phone')}
+              invalid={Boolean(form.errors.phone)}
+            />
+          </Field>
+          <Field label="密码" htmlFor="admin-password" required error={form.errors.password}>
+            <Input
+              id="admin-password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="请输入密码"
+              {...form.getInputProps('password')}
+              invalid={Boolean(form.errors.password)}
+            />
+          </Field>
+
+          {error || form.submitError ? (
+            <p role="alert" className="text-caption text-error">
+              {error ?? form.submitError}
+            </p>
+          ) : null}
+
+          <Button type="submit" block size="lg" loading={form.isSubmitting}>
+            登录
           </Button>
         </Form>
       </Card>

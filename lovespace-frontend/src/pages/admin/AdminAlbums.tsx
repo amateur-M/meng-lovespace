@@ -1,211 +1,99 @@
-import { Button, Input, Modal, Space, Table, Tabs, message } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import { useCallback, useEffect, useState } from 'react'
-import {
-  deleteAdminAlbum,
-  deleteAdminPhoto,
-  fetchAdminAlbums,
-  fetchAdminPhotos,
-  type AdminAlbum,
-  type AdminPhoto,
-} from '../../services/admin/albums'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Modal } from '../../components/ui/Modal'
+import { Button } from '../../components/ui/Button'
+import { Spinner } from '../../components/ui/Spinner'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { useToast } from '../../components/ui/Toast'
+import { useConfirm } from '../../components/common/ConfirmDialog'
+import { AdminCrudPage } from './AdminCrudPage'
+import { albumsConfig } from './configs'
+import { deleteAdminPhoto, fetchAdminPhotos, type AdminAlbum } from '../../services/admin/albums'
+import { unwrap } from '../../lib/api'
+import { formatDateTime } from '../../lib/format'
+import { resolveMediaUrl } from '../../utils/mediaUrl'
 
+/** 相册页：通用表格 + 行点击查看照片子列表（清单 6.11「含照片子列表」） */
 export default function AdminAlbums() {
-  const [coupleId, setCoupleId] = useState('')
-  const [albumId, setAlbumId] = useState('')
-  const [albumPage, setAlbumPage] = useState(1)
-  const [photoPage, setPhotoPage] = useState(1)
-  const [pageSize] = useState(10)
-  const [albumTotal, setAlbumTotal] = useState(0)
-  const [photoTotal, setPhotoTotal] = useState(0)
-  const [albums, setAlbums] = useState<AdminAlbum[]>([])
-  const [photos, setPhotos] = useState<AdminPhoto[]>([])
-  const [loadingAlbums, setLoadingAlbums] = useState(false)
-  const [loadingPhotos, setLoadingPhotos] = useState(false)
+  const toast = useToast()
+  const confirm = useConfirm()
+  const queryClient = useQueryClient()
+  const [active, setActive] = useState<AdminAlbum | null>(null)
 
-  const loadAlbums = useCallback(async () => {
-    setLoadingAlbums(true)
-    try {
-      const resp = await fetchAdminAlbums({
-        coupleId: coupleId || undefined,
-        page: albumPage,
-        pageSize,
-      })
-      if (resp.code !== 0) throw new Error(resp.message)
-      setAlbums(resp.data.records)
-      setAlbumTotal(resp.data.total)
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : '加载相册失败')
-    } finally {
-      setLoadingAlbums(false)
-    }
-  }, [coupleId, albumPage, pageSize])
-
-  const loadPhotos = useCallback(async () => {
-    setLoadingPhotos(true)
-    try {
-      const resp = await fetchAdminPhotos({
-        albumId: albumId || undefined,
-        page: photoPage,
-        pageSize,
-      })
-      if (resp.code !== 0) throw new Error(resp.message)
-      setPhotos(resp.data.records)
-      setPhotoTotal(resp.data.total)
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : '加载照片失败')
-    } finally {
-      setLoadingPhotos(false)
-    }
-  }, [albumId, photoPage, pageSize])
-
-  useEffect(() => {
-    void loadAlbums()
-  }, [loadAlbums])
-
-  useEffect(() => {
-    void loadPhotos()
-  }, [loadPhotos])
-
-  const albumColumns: ColumnsType<AdminAlbum> = [
-    { title: '名称', dataIndex: 'name' },
-    { title: '情侣 ID', dataIndex: 'coupleId', ellipsis: true },
-    { title: '创建时间', dataIndex: 'createdAt', width: 170 },
-    {
-      title: '操作',
-      key: 'actions',
-      width: 80,
-      render: (_, record) => (
-        <Button
-          size="small"
-          danger
-          onClick={() =>
-            Modal.confirm({
-              title: '删除相册',
-              content: '将同时删除相册内所有照片，确定继续？',
-              okType: 'danger',
-              onOk: async () => {
-                const resp = await deleteAdminAlbum(record.id)
-                if (resp.code !== 0) {
-                  message.error(resp.message)
-                  return
-                }
-                message.success('已删除')
-                void loadAlbums()
-              },
-            })
-          }
-        >
-          删除
-        </Button>
+  const photosQuery = useQuery({
+    queryKey: ['admin', 'album-photos', active?.id],
+    queryFn: async () =>
+      unwrap(
+        await fetchAdminPhotos({ albumId: active!.id, page: 1, pageSize: 50 }),
+        '加载照片失败',
       ),
-    },
-  ]
+    enabled: Boolean(active),
+  })
 
-  const photoColumns: ColumnsType<AdminPhoto> = [
-    { title: '相册 ID', dataIndex: 'albumId', ellipsis: true },
-    { title: '上传者', dataIndex: 'uploaderId', ellipsis: true },
-    { title: '描述', dataIndex: 'description', ellipsis: true },
-    { title: '创建时间', dataIndex: 'createdAt', width: 170 },
-    {
-      title: '操作',
-      key: 'actions',
-      width: 80,
-      render: (_, record) => (
-        <Button
-          size="small"
-          danger
-          onClick={() =>
-            Modal.confirm({
-              title: '删除照片',
-              okType: 'danger',
-              onOk: async () => {
-                const resp = await deleteAdminPhoto(record.id)
-                if (resp.code !== 0) {
-                  message.error(resp.message)
-                  return
-                }
-                message.success('已删除')
-                void loadPhotos()
-              },
-            })
-          }
-        >
-          删除
-        </Button>
-      ),
+  const removePhoto = useMutation({
+    mutationFn: async (id: string) => unwrap(await deleteAdminPhoto(id), '删除失败'),
+    onSuccess: async () => {
+      toast.success('已删除照片')
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'album-photos'] })
     },
-  ]
+    onError: (error) => toast.error(error instanceof Error ? error.message : '删除失败'),
+  })
 
   return (
-    <div>
-      <h1 className="mb-4 text-xl font-semibold text-stone-800">相册管理</h1>
-      <Tabs
-        items={[
-          {
-            key: 'albums',
-            label: '相册',
-            children: (
-              <>
-                <Space className="mb-3">
-                  <Input.Search
-                    placeholder="情侣 ID"
-                    allowClear
-                    onSearch={(v) => {
-                      setAlbumPage(1)
-                      setCoupleId(v)
-                    }}
-                    style={{ width: 200 }}
-                  />
-                </Space>
-                <Table
-                  rowKey="id"
-                  columns={albumColumns}
-                  dataSource={albums}
-                  loading={loadingAlbums}
-                  pagination={{
-                    current: albumPage,
-                    pageSize,
-                    total: albumTotal,
-                    onChange: setAlbumPage,
-                  }}
+    <>
+      <AdminCrudPage config={{ ...albumsConfig, onSelectRow: (row) => setActive(row) }} />
+
+      <Modal
+        open={Boolean(active)}
+        onClose={() => setActive(null)}
+        title={active ? `「${active.name}」的照片` : '照片'}
+        width={760}
+      >
+        {photosQuery.isPending ? (
+          <p className="flex items-center gap-2 py-6 text-body text-secondary">
+            <Spinner /> 加载照片…
+          </p>
+        ) : (photosQuery.data?.records.length ?? 0) === 0 ? (
+          <EmptyState icon="image" title="这个相册还没有照片" />
+        ) : (
+          <ul className="grid grid-cols-4 gap-3">
+            {photosQuery.data?.records.map((photo) => (
+              <li key={photo.id} className="overflow-hidden rounded-image border border-subtle">
+                <img
+                  src={resolveMediaUrl(photo.imageUrl)}
+                  alt={photo.description ?? ''}
+                  className="aspect-square w-full object-cover"
+                  loading="lazy"
                 />
-              </>
-            ),
-          },
-          {
-            key: 'photos',
-            label: '照片',
-            children: (
-              <>
-                <Space className="mb-3">
-                  <Input.Search
-                    placeholder="相册 ID"
-                    allowClear
-                    onSearch={(v) => {
-                      setPhotoPage(1)
-                      setAlbumId(v)
+                <div className="flex items-center justify-between gap-2 p-2">
+                  <span className="truncate text-caption text-muted">
+                    {formatDateTime(photo.createdAt)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: '删除这张照片？',
+                        confirmText: '删除',
+                        danger: true,
+                      })
+                      if (ok) removePhoto.mutate(photo.id)
                     }}
-                    style={{ width: 200 }}
-                  />
-                </Space>
-                <Table
-                  rowKey="id"
-                  columns={photoColumns}
-                  dataSource={photos}
-                  loading={loadingPhotos}
-                  pagination={{
-                    current: photoPage,
-                    pageSize,
-                    total: photoTotal,
-                    onChange: setPhotoPage,
-                  }}
-                />
-              </>
-            ),
-          },
-        ]}
-      />
-    </div>
+                    className="text-caption text-muted hover:text-error"
+                  >
+                    删除
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-4 flex justify-end">
+          <Button variant="secondary" onClick={() => setActive(null)}>
+            关闭
+          </Button>
+        </div>
+      </Modal>
+    </>
   )
 }
