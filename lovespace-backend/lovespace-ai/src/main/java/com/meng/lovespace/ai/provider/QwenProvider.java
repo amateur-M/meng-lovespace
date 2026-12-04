@@ -1,14 +1,16 @@
 package com.meng.lovespace.ai.provider;
 
-import com.alibaba.dashscope.aigc.generation.Generation;
-import com.alibaba.dashscope.aigc.generation.GenerationParam;
-import com.alibaba.dashscope.aigc.generation.GenerationResult;
-import com.alibaba.dashscope.common.Message;
+import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversation;
+import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationMessage;
+import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationParam;
+import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalConversationResult;
+import com.alibaba.dashscope.aigc.multimodalconversation.MultiModalMessageItemText;
 import com.alibaba.dashscope.common.Role;
 import com.meng.lovespace.ai.dto.ChatTurn;
 import io.reactivex.Flowable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,8 @@ import org.springframework.util.StringUtils;
 
 /**
  * 通义千问（阿里云 DashScope），使用官方 dashscope-sdk-java。
+ * qwen3.8-flash 等多模态模型须走 MultiModalConversation 端点（multimodal-generation），
+ * 纯文本消息以 text 内容项传入即可，不能继续使用 Generation 端点（否则报 url error）。
  */
 @Slf4j
 @Component
@@ -30,7 +34,7 @@ public class QwenProvider implements LLMProvider {
     private String apiKey;
 
     /** 默认模型名，与 {@code spring.ai.model} 对齐 */
-    @Value("${spring.ai.model:qwen-turbo}")
+    @Value("${spring.ai.model:qwen3.8-flash}")
     private String model;
 
     @Override
@@ -40,8 +44,7 @@ public class QwenProvider implements LLMProvider {
 
     @Override
     public String chat(String userMessage) {
-        Message userMsg = Message.builder().role(Role.USER.getValue()).content(userMessage).build();
-        return complete(List.of(userMsg));
+        return complete(List.of(textMessage(Role.USER.getValue(), userMessage)));
     }
 
     /**
@@ -53,10 +56,10 @@ public class QwenProvider implements LLMProvider {
      */
     @Override
     public String chatWithSystem(String systemPrompt, String userContent) {
-        List<Message> messages =
+        List<MultiModalConversationMessage> messages =
                 List.of(
-                        Message.builder().role(Role.SYSTEM.getValue()).content(systemPrompt).build(),
-                        Message.builder().role(Role.USER.getValue()).content(userContent).build());
+                        textMessage(Role.SYSTEM.getValue(), systemPrompt),
+                        textMessage(Role.USER.getValue(), userContent));
         return complete(messages);
     }
 
@@ -75,21 +78,21 @@ public class QwenProvider implements LLMProvider {
             List<ChatTurn> priorTurns,
             String currentUserMessage,
             Consumer<String> onDelta) {
-        List<Message> messages = buildChatMessages(systemPrompt, priorTurns, currentUserMessage);
+        List<MultiModalConversationMessage> messages =
+                buildChatMessages(systemPrompt, priorTurns, currentUserMessage);
         if (!StringUtils.hasText(apiKey)) {
             throw new IllegalStateException("spring.ai.dashscope.api-key 未配置");
         }
-        GenerationParam param =
-                GenerationParam.builder()
+        MultiModalConversationParam param =
+                MultiModalConversationParam.builder()
                         .apiKey(apiKey.trim())
                         .model(model)
                         .messages(messages)
-                        .resultFormat(GenerationParam.ResultFormat.MESSAGE)
                         .incrementalOutput(true)
                         .build();
         try {
-            Generation gen = new Generation();
-            Flowable<GenerationResult> flow = gen.streamCall(param);
+            MultiModalConversation conv = new MultiModalConversation();
+            Flowable<MultiModalConversationResult> flow = conv.streamCall(param);
             flow.blockingForEach(
                     r -> {
                         String t = extractAssistantContent(r);
@@ -103,11 +106,19 @@ public class QwenProvider implements LLMProvider {
         }
     }
 
-    private static List<Message> buildChatMessages(
+    /** 纯文本消息：多模态端点的 content 是内容项列表，文本项用 MultiModalMessageItemText。 */
+    private static MultiModalConversationMessage textMessage(String role, String text) {
+        return MultiModalConversationMessage.builder()
+                .role(role)
+                .content(List.of(new MultiModalMessageItemText(text)))
+                .build();
+    }
+
+    private static List<MultiModalConversationMessage> buildChatMessages(
             String systemPrompt, List<ChatTurn> priorTurns, String currentUserMessage) {
-        List<Message> messages = new ArrayList<>();
+        List<MultiModalConversationMessage> messages = new ArrayList<>();
         if (StringUtils.hasText(systemPrompt)) {
-            messages.add(Message.builder().role(Role.SYSTEM.getValue()).content(systemPrompt.trim()).build());
+            messages.add(textMessage(Role.SYSTEM.getValue(), systemPrompt.trim()));
         }
         if (priorTurns != null) {
             for (ChatTurn t : priorTurns) {
@@ -116,41 +127,52 @@ public class QwenProvider implements LLMProvider {
                 }
                 String body = t.content() != null ? t.content() : "";
                 if ("user".equalsIgnoreCase(t.role())) {
-                    messages.add(Message.builder().role(Role.USER.getValue()).content(body).build());
+                    messages.add(textMessage(Role.USER.getValue(), body));
                 } else {
-                    messages.add(Message.builder().role(Role.ASSISTANT.getValue()).content(body).build());
+                    messages.add(textMessage(Role.ASSISTANT.getValue(), body));
                 }
             }
         }
-        messages.add(Message.builder().role(Role.USER.getValue()).content(currentUserMessage).build());
+        messages.add(textMessage(Role.USER.getValue(), currentUserMessage));
         return messages;
     }
 
-    private static String extractAssistantContent(GenerationResult result) {
+    private static String extractAssistantContent(MultiModalConversationResult result) {
         if (result == null
                 || result.getOutput() == null
                 || result.getOutput().getChoices() == null
                 || result.getOutput().getChoices().isEmpty()) {
             return "";
         }
-        String text = result.getOutput().getChoices().get(0).getMessage().getContent();
-        return text != null ? text : "";
+        // 多模态返回的 content 是内容项列表（如 [{"text": "..."}]），拼接所有文本项
+        List<Map<String, Object>> content =
+                result.getOutput().getChoices().get(0).getMessage().getContent();
+        if (content == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map<String, Object> item : content) {
+            Object text = item != null ? item.get("text") : null;
+            if (text != null) {
+                sb.append(text);
+            }
+        }
+        return sb.toString();
     }
 
-    private String complete(List<Message> messages) {
+    private String complete(List<MultiModalConversationMessage> messages) {
         if (!StringUtils.hasText(apiKey)) {
             throw new IllegalStateException("spring.ai.dashscope.api-key 未配置");
         }
-        GenerationParam param =
-                GenerationParam.builder()
+        MultiModalConversationParam param =
+                MultiModalConversationParam.builder()
                         .apiKey(apiKey.trim())
                         .model(model)
                         .messages(messages)
-                        .resultFormat(GenerationParam.ResultFormat.MESSAGE)
                         .build();
         try {
-            Generation gen = new Generation();
-            GenerationResult result = gen.call(param);
+            MultiModalConversation conv = new MultiModalConversation();
+            MultiModalConversationResult result = conv.call(param);
             String text = extractAssistantContent(result);
             if (!StringUtils.hasText(text)) {
                 throw new IllegalStateException("DashScope 返回为空");
