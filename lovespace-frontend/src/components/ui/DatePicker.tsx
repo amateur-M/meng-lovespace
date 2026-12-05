@@ -1,5 +1,6 @@
 import { cx } from '../../lib/cx'
 import { Input } from './Input'
+import { Icon } from '../common/Icon'
 
 export type DatePickerProps = {
   /** 原生控件值：YYYY-MM-DD 或 YYYY-MM-DDTHH:mm */
@@ -43,6 +44,7 @@ export function DatePicker({
       disabled={disabled}
       invalid={invalid}
       aria-label={ariaLabel}
+      prefix={<Icon name={withTime ? 'clock' : 'calendar'} size={16} />}
       onChange={(event) => onChange?.(event.target.value)}
       className={cx('font-numeral', className)}
     />

@@ -62,6 +62,22 @@ export default {
       boxShadow: {
         card: token('shadow-card'),
       },
+      keyframes: {
+        // 弹窗入场：轻柔上浮
+        'modal-in': {
+          '0%': { opacity: '0', transform: 'translateY(12px) scale(0.97)' },
+          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
+        // 照片墙入场：逐张错落浮现（配合 animationDelay）
+        'wall-in': {
+          '0%': { opacity: '0', transform: 'translateY(28px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+      animation: {
+        'modal-in': 'modal-in 0.25s ease-out',
+        'wall-in': 'wall-in 0.5s ease-out both',
+      },
     },
   },
   plugins: [],

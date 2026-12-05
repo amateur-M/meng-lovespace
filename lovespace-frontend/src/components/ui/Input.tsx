@@ -25,9 +25,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div
       className={cx(
-        'flex w-full items-center overflow-hidden rounded-input border bg-surface',
-        'focus-within:ring-2 focus-within:ring-brand',
-        invalid ? 'border-error' : 'border-subtle',
+        'flex w-full items-center overflow-hidden rounded-input border bg-surface transition-colors duration-200',
+        'focus-within:ring-2',
+        invalid
+          ? 'border-error focus-within:border-error focus-within:ring-error'
+          : 'border-subtle hover:border-brand focus-within:border-brand focus-within:ring-brand',
         disabled && 'opacity-60',
         className,
       )}

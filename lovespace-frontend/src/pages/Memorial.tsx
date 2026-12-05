@@ -8,7 +8,7 @@ import { Spinner } from '../components/ui/Spinner'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Icon } from '../components/common/Icon'
 import { AsyncBoundary } from '../components/common/AsyncBoundary'
-import { MediaGallery } from '../components/common/MediaGallery'
+import { PhotoWall } from '../components/feature/memorial/PhotoWall'
 import { useToast } from '../components/ui/Toast'
 import { useConfirm } from '../components/common/ConfirmDialog'
 import { MemorialForm } from '../components/feature/memorial/MemorialForm'
@@ -35,7 +35,7 @@ export default function Memorial() {
 
   const albumsQuery = useAlbums(coupleId)
   const firstAlbumId = albumsQuery.data?.[0]?.id ?? null
-  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 8)
+  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 12)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MemorialDay | null>(null)
@@ -143,17 +143,25 @@ export default function Memorial() {
             </Link>
           ) : null}
         </div>
-        <div className="mt-4">
+        <div className="relative mt-4">
           {firstAlbumId ? (
             <AsyncBoundary
               query={photosQuery}
               isEmpty={() => photos.length === 0}
               loadingText="加载照片…"
             >
-              <MediaGallery
-                urls={photos.map((photo) => photo.thumbnailUrl || photo.imageUrl)}
-                columns={4}
-              />
+              {/* 柔光底衬 + 瀑布流拍立得墙：照片错落倾斜悬浮，每张带描述 */}
+              <div className="relative overflow-hidden rounded-card bg-softPink p-section">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -left-20 -top-24 h-64 w-64 rounded-chip bg-glowPink opacity-60 blur-3xl"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-28 -right-16 h-64 w-64 rounded-chip bg-glowPeach opacity-50 blur-3xl"
+                />
+                <PhotoWall photos={photos} className="relative" />
+              </div>
             </AsyncBoundary>
           ) : (
             <Card>

@@ -27,11 +27,17 @@ export function Modal({
   className,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // 焦点管理只应随 open 变化重跑：onClose 每次父组件渲染都是新引用，
+  // 若放进依赖数组，弹窗内每敲一个字符都会重跑 effect 并把焦点抢回面板（输入框失焦根因）。
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') onCloseRef.current()
     }
     const previousOverflow = document.body.style.overflow
     const previousFocus = document.activeElement as HTMLElement | null
@@ -43,7 +49,7 @@ export function Modal({
       document.body.style.overflow = previousOverflow
       previousFocus?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -62,7 +68,7 @@ export function Modal({
         tabIndex={-1}
         style={{ width }}
         className={cx(
-          'relative max-h-[85vh] overflow-auto rounded-card bg-surface p-card shadow-card outline-none',
+          'relative max-h-[85vh] overflow-auto rounded-card bg-surface p-card shadow-card outline-none animate-modal-in',
           className,
         )}
       >

@@ -39,20 +39,29 @@ export function Switch({
         onChange?.(next)
       }}
       className={cx(
-        'inline-flex min-h-11 min-w-11 items-center rounded-chip px-1 transition-colors',
+        'group inline-flex min-h-11 min-w-11 items-center justify-center rounded-chip',
+        'transition-transform active:scale-95 disabled:active:scale-100',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
         disabled && 'opacity-50',
-        current ? 'bg-brand-light' : 'bg-subtle',
         className,
       )}
     >
+      {/* 胶囊轨道：开=品牌色，关=中性色；圆钮随开合平移并带回弹 */}
       <span
         aria-hidden="true"
         className={cx(
-          'h-5 w-5 rounded-chip transition-transform',
-          current ? 'translate-x-4 bg-brand' : 'translate-x-0 bg-muted',
+          'flex h-6 w-11 items-center rounded-full px-0.5 transition-colors duration-200',
+          current ? 'bg-brand' : 'bg-subtle',
         )}
-      />
+      >
+        <span
+          className={cx(
+            'h-5 w-5 rounded-full bg-surface shadow-card transition-transform duration-200 ease-out',
+            'group-active:scale-90',
+            current ? 'translate-x-5' : 'translate-x-0',
+          )}
+        />
+      </span>
     </button>
   )
 }
