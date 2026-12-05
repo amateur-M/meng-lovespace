@@ -6,6 +6,15 @@
 
 ## 2026-12-05
 
+### 会话 K · 文档一致性审计（本次）
+
+- [文档] 核对实际代码、Git 远端与全部 `lovespace-memory/*.md`：修正「仅 commit 未 push」为 `refactor/ui-v2` 已同步 `5d4776b`（`origin/main` 仍 `0d92c2d`）；端点数统一为 **74**（冻结 73 + 修改密码 1，已按 `services/` 字符串复核）。
+- [文档] 指出并记录**根目录 `docker-compose.yml` / `env.example` 未纳入仓库**的事实；仓库实际只有后端/前端 Dockerfile、前端 nginx.conf、前端 `.env.example`，`DEPLOYMENT.md` 改为参考结构而非现成文件说明。
+- [文档] 清除 V1 残留口径：`App.tsx` / `AppLayout` / `theme/antdTheme.ts` / Ant Design / Inter / FloatButton / Drawer / RangePicker / `AILoveQA.tsx` 等，统一为 V2 的 `app/router.tsx`、`AppShell`、自建 UI、Noto Sans SC + Outfit、`LoveQAPage.tsx` 与 Query hooks。后台口径改为 **8 个 CRUD 路由 + 9 份 `configs.tsx` 配置**（问答双 Tab）。
+- [文档] 修正问答引用卡片描述：V2 仅展示最多 4 条来源标签，V1 的正文 `【n】` 点击高亮/`source-{...}` 锚点未保留；`LOVE_MEMORY_RAG.md` 标注为**未实施设计**，`TRAVEL_PLANNER_AGENT.md` 的前端任务改为 V2 路径映射。
+- [文档] 精简 `progress.md` 为当前状态 + 必要历史里程碑；`TODO.md` 增加部署文件缺口与计划文档状态；`SESSION_BOOTSTRAP` / `INDEX` / `PROJECT_STRUCTURE` / `CODING_RULES` / `goals` / `blockers` / `decisions` / RAG 文档 / 重构清单同步更新。
+- [门禁] 当前 HEAD 复验：`npm run build`（12.62s，主包 86.93 kB / ECharts 1,036 kB 独立）、`npm run lint` 0 problem、`npm run check:colors` 新增 0；本次仅改文档，未改代码。
+
 ### 会话 J · 四项缺陷修复（弹层截断 / 双回复 / 弹窗尺寸 / 幻灯片）
 
 - [修复] **日历弹层被截断/撑大页面**（`ec2754e`）：`DatePicker` 弹层由触发器内 `absolute` 改为 **portal 到 body + `fixed` 定位**——按触发器矩形计算坐标，下方空间不足自动上翻、左右 clamp 视口边缘；打开期间监听 `resize` 与捕获阶段 `scroll` 重定位。一次修复私密消息定时输入被 `overflow-hidden` 卡片截断、弹窗内 `overflow-auto` 截断、以及 absolute 弹层撑出页面滚动条三类场景。
@@ -41,10 +50,10 @@
 - [前端] **P3 页面重绘**（`49c15b7` / `52c9583`）：Auth（画板 01，登录/注册合并 Tab，`AuthShell` 左右分栏）、时间轴（03，按月分组 + 全部/照片/文字筛选 + 点赞评论 + 编辑删除）、相册（04/05，`/album/:id` 详情、幻灯片、收藏、照片信息编辑）、私信（06，`useInfiniteQuery` 会话流 + WS 增量 + HTTP 降级）、共同计划（07，列表/详情/任务/消费，任务完成度回写 progress）、纪念日（08，倒计时 + 照片墙 + 列表）、AI 情书（10，三步选择 + 复制/保存到时间轴）、个人中心（11）、消息（12）。
 - [前端] **P4 恋爱问答与实时通道**（`5a51128`）：问答页按画板 09 重绘为三栏（会话 / 流式对话 / 知识库与推荐问题）；SSE 解析移入 `lib/sse.ts`，新增 `hooks/useSseChat.ts`（`AbortController` 卸载中止），`services/loveQa.ts` 保留同名导出、端点与事件格式不变；新增 `lib/ws.ts`（指数退避、卸载清理、关闭后不再发送）与 `hooks/useChatSocket.ts`，WS 消息 `setQueryData` 写缓存。
 - [前端] **P4 分片上传修复**：`uploadMediaResumable` 改为 3 路并发 + 每片 3 次指数退避重试 + `AbortSignal` 取消 + 百分比进度；取消保留续传 key、其它失败清理 key；`MediaUploader` 增加取消与进度，时间轴/相册上传接入 `signal`。
-- [前端] **P5 后台与情感洞察**（`6883a1d`）：新增 `AdminCrudPage` 通用模板 + `configs.tsx` 8 份配置，覆盖 10 个 CRUD 页；相册后台行点击查看照片子列表；问答后台文档/会话双 Tab；`AdminLogin` / `AdminForbidden` / `AdminDashboard` 用自建组件重绘；`/emotion` 重绘并清零 23 处 ECharts hex（改用 `design/tokens.ts`）。
+- [前端] **P5 后台与情感洞察**（`6883a1d`）：新增 `AdminCrudPage` 通用模板 + `configs.tsx` 9 份配置，覆盖 8 个 CRUD 路由（问答文档/会话双 Tab）；相册后台行点击查看照片子列表；`AdminLogin` / `AdminForbidden` / `AdminDashboard` 用自建组件重绘；`/emotion` 重绘并清零 23 处 ECharts hex（改用 `design/tokens.ts`）。
 - [前端] **P6 移除 antd 与分包**（`0c8c038`）：`antd` / `@ant-design/cssinjs` 物理移除（`src` 内 antd import 归零，仅注释提及）；ESLint `no-restricted-imports` 提升为全局；24 个路由改 `React.lazy` + `Suspense`，`vite.config.ts` 增加 `manualChunks`（react / echarts / query）与 `@` 别名；**主包 2,725 kB → 86 kB**，ECharts 独立 1,013 kB 按需加载；删除 7 个未引用静态资源、`src/assets`、`src/layouts`、`src/theme` 残留；新增 `npm run typecheck`。
 - [门禁] **P2–P6 实测**：`npm run build` 通过（7.16s）；`npm run lint` **0 problem**（原 15 个 prettier warning 随旧文件删除一并消失）；`npm run check:colors` 新增硬编码色值 **0**；`grep antd src` 业务代码 **0**；`/` → `/couple` 生效；1440×960 与 1280 两档截图核对布局（首页、登录页）；<1280 横向滚动不塌陷；73 个端点字符串 diff **0**（`services/` 仅组织调整，路径与 payload 未变）。
-- [决策] **契约与实现口径（不改变冻结项）**：①「记住我」勾选写 `localStorage`、不勾选写 `sessionStorage`，key 仍为 `lovespace_token`，读写收敛到 `lib/token.ts`；②登录页只支持手机号（后端无邮箱登录端点，未按画板写「手机号/邮箱」）；③私信快捷发送改为三条文字短语（`SendMessagePayload.messageType` 冻结为 `text`，未做图片/位置消息）；④后台 8 份配置合并为单文件 `pages/admin/configs.tsx`（与清单 `adminConfigs/*.ts` 一一对应）；⑤提醒偏好仅存本机 `ls_profile_prefs`，站内推送待后端接入。
+- [决策] **契约与实现口径（不改变冻结项）**：①「记住我」勾选写 `localStorage`、不勾选写 `sessionStorage`，key 仍为 `lovespace_token`，读写收敛到 `lib/token.ts`；②登录页只支持手机号（后端无邮箱登录端点，未按画板写「手机号/邮箱」）；③私信快捷发送改为三条文字短语（`SendMessagePayload.messageType` 冻结为 `text`，未做图片/位置消息）；④后台 9 份配置合并为单文件 `pages/admin/configs.tsx`（覆盖 8 个 CRUD 路由）；⑤提醒偏好仅存本机 `ls_profile_prefs`，站内推送待后端接入。
 - [文档] 未做（遗留）：单测（`useForm` 校验、queryKeys、13 表单）与 CI 未落地；`/showcase` 仍保留为开发验收页；字体产物仍含 8 个冗余 woff（可于后续瘦身）。详见 [TODO.md](./TODO.md) 第四节。
 
 

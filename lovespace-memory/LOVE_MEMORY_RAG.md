@@ -1,5 +1,6 @@
-# 情侣记忆 RAG（Love Memory RAG）设计文档与可执行计划
+# 情侣记忆 RAG（Love Memory RAG）设计文档与可执行计划（未实施）
 
+> **状态（2026-12-05）**：本文档是设计/计划，仓库中**没有** `LoveMemoryController`、`/api/v1/ai/love-memory/*` 端点或对应表；现有能力仍是手动入库的恋爱问答 RAG（见 [love-qa-rag.md](./love-qa-rag.md)）。下一步仅在产品决定启动该项目后按第 6 节阶段 0 开始。
 > 本文档基于 2026-06 代码现状与产品定位分析，规划「情侣记忆助手」RAG 的完整设计与分阶段实施计划。
 > 关联文档：[love-qa-rag.md](./love-qa-rag.md)（现有恋爱问答 RAG）、[RAG_PHASED_OPTIMIZATION.md](./RAG_PHASED_OPTIMIZATION.md)（现有检索优化）、[decisions.md](./decisions.md)、[progress.md](./progress.md)。
 
@@ -368,7 +369,7 @@ query → 轻量分类（规则/LLM）
 2. 读本文件（设计 + 计划）
 3. 读 [progress.md](./progress.md) 确认上次进度
 4. 读 [love-qa-rag.md](./love-qa-rag.md) 了解现有实现（改代码时）
-5. 按阶段 0 任务顺序实施，每完成一个任务更新 progress.md
+5. 先确认产品已决定启动；再按第 6 节阶段 0 任务顺序实施，并把进度写入 [CHANGELOG.md](./CHANGELOG.md) 与 [progress.md](./progress.md)
 
 ---
 

@@ -1,26 +1,22 @@
 # 最终目标
 
-构建 **LoveSpace** 情侣向全栈应用：可持续迭代的基础工程，覆盖认证与资料、情侣绑定、恋爱时间轴、情侣相册、私密消息（HTTP + WebSocket 实时）、共同计划（含子任务、消费流水与预算汇总、进度）、AI 对话与情感类能力（通义千问 / OpenAI）等核心链路，支持本地开发、前后端联调与后续扩展。
+构建 **LoveSpace（小满）** 情侣向全栈应用：覆盖认证与资料、情侣绑定、恋爱时间轴、情侣相册、私密消息、共同计划、纪念日、AI 情感能力与 admin 后台，支持本地开发、前后端联调与后续迭代。
 
-## 目标拆解
+## 一、产品范围（已落地）
 
-### 基础与认证（已完成方向）
+1. **基础与认证**：Spring Boot 多模块（Java 21）+ MySQL/Redis；手机号注册/登录、JWT、Redis 登出黑名单；可选分布式 Session。前端 React 18 + Vite 5 + TS + Tailwind 3 + TanStack Query 5，零 UI 组件库（V2 已移除 antd）。
+2. **情侣与记录**：绑定/邀请/开始日/解除；时间轴 CRUD、分页、可见性、心情与位置、图片/视频、点赞评论；相册 CRUD、照片分页、分片上传、收藏、改名与元数据编辑（含拍摄地点）。
+3. **沟通与计划**：私密消息 REST + WebSocket 实时推送 + 定时 + 撤回；共同计划含任务、消费流水、预算汇总与进度同步。
+4. **纪念日与前端体验**：`memorial_days` 月日循环 + 倒计时 API；画板 02 首页与 01/03–12 共 13 个画板重绘，桌面优先（1440×960 验收、1280 最低），固定 240px 侧栏 + 64px 顶栏 + 48px 页边距、无 Footer；自建日历/下拉浮层、周一起始；相册最近回忆轮播与纪念日拍立得照片墙。
+5. **AI 能力**：通用对话、情感分析、情书生成、恋爱问答 RAG（Milvus + DashScope 嵌入 + Redis 多轮 + SSE 流式 + 引用来源）、旅游规划单次 LLM（Agent 化未实施）。admin 后台 8 个 CRUD 路由 + 仪表盘，按 token 重绘。
 
-1. 后端：Spring Boot 多模块（`lovespace-common` + `lovespace-user`），Java 21
-2. 用户模型：MyBatis-Plus + MySQL，JWT 无状态认证、Redis 登出黑名单
-3. 前端：React 18 + TS + Vite + Ant Design + 路由 + Zustand + Axios；`/api` 代理至后端
+## 二、质量与运维目标
 
-### 情侣与记录（当前产品范围）
+1. 构建可重复通过：`npm run build` / `lint` / `typecheck` / `check:colors` 与后端 Maven 编译；端点冻结基线 73 + 业务新增 1 = 74。
+2. 关键配置与决策落入 `lovespace-memory/`（本目录），随根目录 Git 仓库共享；新会话从 [SESSION_BOOTSTRAP.md](./SESSION_BOOTSTRAP.md) 恢复上下文。
+3. 待补齐：端到端冒烟、逐页视觉留档、前端单测与 CI、根目录 `docker-compose.yml` / `env.example`（当前缺失，详见 [DEPLOYMENT.md](./DEPLOYMENT.md) 与 [TODO.md](./TODO.md)）。
 
-4. **情侣绑定**：邀请 / 接受 / 信息查询 / 恋爱开始日 / 解除；恋爱天数自动计算（业务时区 Asia/Shanghai）
-5. **恋爱时间轴**：记录的 CRUD、分页、可见性（仅自己 / 情侣）、心情枚举、位置与标签 JSON；`images_json` 存图片与视频的 URL 数组（按扩展名区分展示）；回忆推送接口；列表支持日期区间筛选；前端支持编辑/删除（作者）、Ant Design 分页（默认每页 10 条）、表单内谁可见（默认双方可见）；大图/视频可走公共分片上传；点赞与评论（双方在与记录可见性一致的前提下互动）
-6. **情侣相册**：相册与照片的增删查、本地上传（`albums/` 存储前缀）；相册内照片列表服务端分页（默认每页 10 张）；前端等比网格、底部分页组件、灯箱预览与收藏（灯箱仅浏览当前页照片）；大图可与时间轴共用分片上传 API，合并后 `POST .../photos/from-url` 登记记录；相册改名、照片元数据编辑（描述、拍摄日、地点、标签）
-7. **私密消息**：表 `private_messages`；REST 发送/列表/已读/撤回/定时创建；WebSocket `/ws/chat` 实时推送（落库后广播）；撤回仅发送后 2 分钟内；定时任务派发到期消息；前端 `Chat.tsx`（会话列表 + 聊天区、一体化输入、历史分页加载、最新消息在底部）
-8. **前端页面**：情侣首页、时间轴、相册、私密消息、共同计划（`/plan`）、AI 情感洞察（`/emotion`）、AI 情书（`/love-letter`）；全站暖色极简 UI（Inter + Ant Design 主题）
-9. **AI 能力**：大模型对话（通义千问 / OpenAI 可切换）、恋爱记录情感分析、情书生成（均需情侣上下文与后端密钥配置，见 `decisions.md`）
-10. **纪念日**：情侣维度 `memorial_days` + `/api/v1/memorial-days`（含倒计时 `/next`）；前端 `/memorial` 已挂载，顶栏可进入；页面含相册环绕照片墙、倒计时与祝福语、列表管理（详见 `progress.md`、`decisions.md`）
+## 三、非当前范围
 
-### 质量与运维
-
-11. 编译与构建可重复通过（Maven `mvn -pl lovespace-user -am test`、`npm run build`）
-12. 关键配置与约定写入 `memory/`（含 `CODING_RULES.md` 编码规则）与本仓库 `PROJECT_STRUCTURE.md`，便于新会话快速对齐
+- `LOVE_MEMORY_RAG.md`（情侣私有记忆双库）与 `TRAVEL_PLANNER_AGENT.md`（行程规划 Agent）仅为设计/计划，未实施。
+- 移动端专属视觉、刷新 token、后台计划页任务/消费子表展开均不在当前交付范围。

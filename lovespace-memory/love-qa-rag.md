@@ -98,14 +98,10 @@ mvn -pl lovespace-user -am package -DskipTests
 
 ## 6. 前端
 
-- 路由 **`/love-qa`**；页面 **`lovespace-frontend/src/pages/AILoveQA.tsx`**；API **`services/loveQa.ts`**。
+- 路由 **`/love-qa`**；V2 页面 **`lovespace-frontend/src/pages/loveqa/LoveQAPage.tsx`**，消息组件 `components/feature/loveqa/LoveQaMessage.tsx`；API **`services/loveQa.ts`**。
 - **主路径**：**`postLoveQaChatStream`**（`fetch` + `ReadableStream`，解析 **`meta` / `retrieved` / `delta` / `done` / `error`**；`AbortController` 120s；`VITE_SESSION_DISTRIBUTED` 时 `credentials: 'include'` 与 axios 一致）。**`postLoveQaChat`** 仍保留为非流式兼容。
-- **布局（千问式 + 全站玫瑰色）**：大屏 **侧栏**（新建对话、最近会话列表、刷新）+ **主区**；空状态居中问候 + 大圆角输入区；有消息时 **消息区可滚动**、底部输入区 **`shrink-0`**。根容器 **`h-[calc(100dvh-11rem)]`** 等，避免长对话撑开整页；**`useLayoutEffect`** 在**切换会话**时瞬间滚到底、同会话内新消息平滑滚动。
-- **检索可视化**：`AILoveQA.tsx` 在 assistant 消息内展示：
-  - 摘要行 `📚 参考了 X 条知识`（可选列出前 3 个 source）
-  - **来源卡片列表**：每条含 `[n]`、source、textPreview；DOM `id="source-{messageKey}-{idx}"`（同页多消息不冲突）
-  - 正文中的 `【n】` / `[n]` 可点击，滚动至对应卡片并 **短暂高亮**（rose 边框/背景）
-  - SSE `onRetrieved` 写入 `UiMessage.retrievedChunks`；`ingestMode` Tab 切换用类型守卫（无 `any`）
+- **布局（画板 09）**：三栏——会话列表 / 流式对话 / 知识库与推荐问题；服务端数据走 `useLoveQaConversations` / `useLoveQaMessages`，SSE 增量由 `useSseChat` 写入缓存，`onDone` invalidate 后 `reset()` 防双回复。
+- **检索可视化（V2）**：assistant 消息下方以标签形式展示最多 4 条来源（`source` 或 `textPreview` 摘要，`title` 为预览文本），历史会话可从 `retrievedChunks_json` 还原；V1 的 `📚 参考了 X 条知识` 摘要行、正文 `【n】` 点击高亮与 `source-{messageKey}-{idx}` 锚点未在 V2 保留。
 
 ---
 
@@ -120,7 +116,7 @@ mvn -pl lovespace-user -am package -DskipTests
 | Embedding 缓存 | `lovespace-backend/lovespace-ai/src/main/java/com/meng/lovespace/ai/embedding/cache/` |
 | Facade / DTO | `lovespace-backend/lovespace-ai/` |
 | 启动类扫描 | `lovespace-backend/lovespace-user/src/main/java/com/meng/lovespace/user/LoveSpaceUserApplication.java` |
-| 前端 | `lovespace-frontend/src/pages/AILoveQA.tsx`、`lovespace-frontend/src/services/loveQa.ts` |
+| 前端 | `lovespace-frontend/src/pages/loveqa/LoveQAPage.tsx`、`lovespace-frontend/src/components/feature/loveqa/`、`lovespace-frontend/src/services/loveQa.ts` |
 
 ---
 
@@ -130,6 +126,6 @@ mvn -pl lovespace-user -am package -DskipTests
 
 ---
 
-文档随实现迭代更新；架构总览见 `memory/decisions.md`，部署见 `memory/DEPLOYMENT.md`。
+文档随实现迭代更新；架构总览见 [decisions.md](./decisions.md)，部署见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
 **后续优化计划**（分阶段：摄入 → 召回/重排 → 韧性 → 观测/评测）：见 [RAG_PHASED_OPTIMIZATION.md](./RAG_PHASED_OPTIMIZATION.md)。已落地优化（2026-05）见 [RAG_OPTIMIZATION.md](./RAG_OPTIMIZATION.md)。

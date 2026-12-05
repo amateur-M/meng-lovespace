@@ -11,7 +11,7 @@
    **RAG 优化策略**（2026-05 实施）：
    - **Embedding 缓存**：`CachedEmbeddingModel` 装饰器模式包装底层 `DashScopeEmbeddingModel`，Redis 缓存 query → embedding 结果；标准化 query（trim/lowercase/截断）后 SHA-256 作为 key；TTL 24h；预期降低 API 调用成本 60%。
    - **Prompt 压缩**：`PromptCompressor` 组件在 `LoveQAService.prepareChat()` 中执行——检索片段去重（Jaccard 相似度 0.85 阈值）、上下文长度限制（8000 字符）、历史对话精简（保留最近 10 轮）；预期降低 Token 消耗 20-40%。
-   - **检索可视化**：`LoveQaStreamCallback` 新增 `onRetrieved(List<RetrievedChunk>)` 回调，SSE 新增 `retrieved` 事件；前端 `AILoveQA.tsx` 展示引用来源卡片，提升用户信任度。
+   - **检索可视化**：`LoveQaStreamCallback` 新增 `onRetrieved(List<RetrievedChunk>)` 回调，SSE 新增 `retrieved` 事件；V2 前端在 `pages/loveqa/LoveQAPage.tsx` / `components/feature/loveqa/LoveQaMessage.tsx` 展示最多 4 条来源标签（V1 的正文锚点点击高亮未保留）。
    - **Latency 埋点**：`RagMetricsCollector` + `RagTimer` 记录全流程各阶段耗时（Embedding/检索/Prompt构建/LLM首字节/LLM总耗时/持久化）；DEBUG 日志输出，便于性能分析与瓶颈定位。
 
    可选第二集合 **`travel_poi_embeddings`**（`lovespace.milvus.ensure-travel-poi-schema` 骨架）。**恋爱 RAG**：**`LoveQAController`** 为 **`@RestController`** 组件扫描注册；**`LoveQAService`** 实现 **`LoveQaChatFacade`**，在 **`LoveQaRagBeansConfiguration`** 中声明 **`@Bean`**，且 **`@DependsOn("milvusSchemaService")`** 以保证集合就绪顺序；**`POST /api/v1/ai/love-qa/ingest|chat`** 依赖 **`VectorStore` + `EmbeddingModel` + Redis**。**情侣旅游规划**：`TravelPlannerService` + `POST /api/v1/ai/travel/plan`，输出 JSON（`TravelPlanJsonSchema`）。父 POM 引入 `spring-ai-bom`（与 Spring Boot 3.4.x 对齐）；官方 `spring-ai-bom` 不含 DashScope，通义侧不引入 `spring-ai-alibaba` 以免与 Boot 版本冲突
@@ -54,7 +54,7 @@
 
 1. **零 UI 组件库（V2）**：antd 已物理移除，UI 全部自建 + Tailwind 3；token 单一来源 `lovespace-ui/变量信息.json` → `design/tokens.css` → Tailwind `theme.extend`。自建浮层（`Modal` / `Select` / `DatePicker`）不依赖任何 CSS-in-JS 优先级方案
 2. `index.css`：`prefers-reduced-motion` 下过渡动画仅作用于 `#root` 内元素，避免误伤 portal 到 document.body 的浮层动画
-3. `authStore`：`authHydrated` 表示是否完成 localStorage/Session 恢复；`AppLayout` 在 `authHydrated` 前不渲染子路由，避免 `Navigate → /login` 与 hydrate 异步竞态
+3. `authStore`：`authHydrated` 表示是否完成 localStorage/Session 恢复；V2 由 `app/router.tsx` 的 `RequireAuth` / `RequireAdmin` 在 hydrate 前渲染加载态、不挂载子路由，避免 `Navigate → /login` 与 hydrate 异步竞态
 4. **分布式 Session 前端**：环境变量 `VITE_SESSION_DISTRIBUTED=true` 时 axios `withCredentials: true`；修改后需重启 Vite。开发推荐 `VITE_API_BASE_URL` 留空走代理，减少跨域 Cookie 问题
 
 ## 纪念日页面（前端 V2，2026-12-05 更新）
@@ -128,7 +128,7 @@
 
 1. 路径前缀 `/api/v1/memorial-days`：CRUD；`GET .../next?coupleId=` 返回最近一个纪念日及 `millisecondsUntilNext`；`GET .../upcoming?coupleId=` 返回配置窗口内（默认 7 天）列表；可选 `useCache` 查询参数
 2. **Redis**（`StringRedisTemplate` + JSON）：`lovespace:memorial:next:{coupleId}`、`lovespace:memorial:upcoming:{coupleId}`；TTL 与窗口见 `lovespace.memorial`（`cache-ttl-seconds`、`upcoming-window-days`、`zone-id`）。写操作 `evictCouple`；定时 `MemorialDayCacheRefreshTask` 预热 DISTINCT `couple_id`
-3. 前端若恢复 `/memorial`：`FloatButton` 新建、`Calendar` 以展示为主（`headerRender` 含「今天」）、有纪念日日期圆形高亮、`memorialStore` 轮询 + 本地锚点秒级倒计时
+3. V2 纪念日页：`pages/Memorial.tsx` + `MemorialForm` 弹窗承担新建/编辑/删除；服务端数据走 `useMemorial` Query 与 `queryKeys`，倒计时按 `/next` 轮询 + 本地锚点秒级刷新；不设 `FloatButton` / `Calendar` / `memorialStore`
 
 ## 本地静态访问（`/local-files/**`）
 
@@ -160,7 +160,7 @@
 
 ## 部署与对象存储（摘要）
 
-1. **容器编排**：根目录 `docker-compose.yml` 管理 MySQL、Redis、MinIO、backend、frontend；`env.example` 复制为 `.env`；Compose 变量默认值语法 `${VAR:-默认值}`（`:-`）
+1. **容器编排（缺口）**：仓库未跟踪根目录 `docker-compose.yml` 与 `env.example`，仅有后端/前端 Dockerfile、前端 `nginx.conf` 与 `.env.example`；部署需自行补齐编排，`DEPLOYMENT.md` 给出参考结构与 `${VAR:-默认值}` 语法说明
 2. **可执行 jar**：仅 `lovespace-user` 模块产出 Spring Boot fat jar；父 POM `spring-boot-maven-plugin` 须带版本；详见 `DEPLOYMENT.md`
 3. **MinIO 返回 URL**：`lovespace.minio.public-base-url` 若设置，`MinioAvatarStorageService.buildUrl` 为 `{publicBaseUrl}/{bucket}/{objectKey}`；未设置时用 `http://{endpoint主机}/{bucket}/{objectKey}`。生产应对浏览器暴露 `LOVESPACE_MINIO_PUBLIC_BASE_URL`；匿名读对象需桶策略，否则浏览器 403
 

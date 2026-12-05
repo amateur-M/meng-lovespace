@@ -176,17 +176,14 @@ LoveQaStreamCallback.onRetrieved(chunks)
     ↓
 LoveQAController SSE 发送 event: retrieved
     ↓
-前端 AILoveQA.tsx 展示引用卡片
+前端 V2 `LoveQaMessage.tsx` 展示来源标签
 ```
 
 ### 4.3 关键代码
 
 - **`RetrievedChunk`**：DTO，含片段预览、相似度分数、来源信息
 - **`LoveQaStreamCallback.onRetrieved()`**：新增回调方法（默认空实现，向后兼容）
-- **前端 `AILoveQA.tsx`**：
-  - 摘要：`📚 参考了 X 条知识`（可选来源名）
-  - 卡片：`[n]` + source + textPreview，`id=source-{messageKey}-{idx}`
-  - 正文引用 `【n】`/`[n]` 可点击滚动并高亮对应卡片
+- **前端（历史实现 → V2）**：2026-06 的 V1 页面 `AILoveQA.tsx` 曾实现摘要 `📚 参考了 X 条知识`、`id=source-{messageKey}-{idx}` 卡片与正文 `【n】` 点击高亮；V2 重写后由 `components/feature/loveqa/LoveQaMessage.tsx` 展示最多 4 条来源标签，锚点点击高亮未保留。
 - **常量拆分**：心情枚举与 `moodLabel` 在 `utils/mood.ts`（`MoodTag.tsx` 仅导出组件，满足 Fast Refresh 规则）
 
 ### 4.4 SSE 事件流（增强）
@@ -256,7 +253,7 @@ LoveQAController SSE 发送 event: retrieved
 | 文件 | 类型 | 说明 |
 |------|------|------|
 | `services/loveQa.ts` | 修改 | 新增 RetrievedChunk 类型，处理 retrieved 事件 |
-| `pages/AILoveQA.tsx` | 修改 | 检索摘要 + 来源卡片 + 可点击引用 |
+| `pages/loveqa/LoveQAPage.tsx` + `components/feature/loveqa/LoveQaMessage.tsx`（V2） | 修改 | 来源标签（V1 的可点击引用在重写时未保留） |
 | `utils/mood.ts` | 新增 | 心情常量与 `moodLabel`（自 MoodTag 拆出） |
 
 ---
@@ -266,7 +263,7 @@ LoveQAController SSE 发送 event: retrieved
 - [ ] Embedding 缓存：重复 query 第二次响应时间 < 10ms
 - [ ] Embedding 缓存：Redis 中存在 `lovespace:embedding:v1:*` key
 - [ ] Latency 埋点：DEBUG 日志输出各阶段耗时
-- [x] 检索可视化：前端展示摘要 + 来源卡片 + 可点击引用（2026-06-02 补全，见 `progress.md` 任务 62）
+- [x] 检索可视化：SSE `retrieved` 事件与前端来源展示已落地；V2 形态为最多 4 条来源标签（V1 的可点击引用未保留，见 [CHANGELOG.md](./CHANGELOG.md) 会话 F）
 - [ ] Prompt 压缩：检索片段数去重后减少（如有重复）
 
 ---

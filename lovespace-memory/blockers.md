@@ -12,8 +12,8 @@
 
 ## 已知注意事项（非阻塞）
 
-1. **配置与密钥**：`application.yml` 中 JWT secret、数据库密码等应为本地/环境自有配置，勿提交敏感信息到公共仓库。AI 功能（对话、情感分析、情书）依赖 `spring.ai.dashscope.api-key`（通义千问）；未配置时相关接口将失败或回退为纯统计/错误提示。**恋爱问答 RAG** 已随 **`lovespace-ai`** 打入，需 **Milvus** 可达、`lovespace.ai.embedding.*` 与 **`spring.ai.vectorstore.milvus.*`**（含 **`embedding-dimension`**）一致；部署时可设 **`LOVESPACE_MILVUS_ENSURE_LOVE_KNOWLEDGE_SCHEMA=true`** 与 **`SPRING_AI_VECTORSTORE_MILVUS_INITIALIZE_SCHEMA=true`** 确保集合就绪。Compose 见根目录 `docker-compose.yml`（**milvus-etcd**、**milvus**、共用 **minio**）。嵌入与聊天共用 **`SPRING_AI_DASHSCOPE_API_KEY`**，一般不再需要仅为 RAG 配置 OpenAI Key
-2. **前端构建**：Vite 可能对主 chunk 体积告警，不影响功能
+1. **配置与密钥**：`application.yml` 中 JWT secret、数据库密码等应为本地/环境自有配置，勿提交敏感信息到公共仓库。AI 功能（对话、情感分析、情书）依赖 `spring.ai.dashscope.api-key`（通义千问）；未配置时相关接口将失败或回退为纯统计/错误提示。**恋爱问答 RAG** 已随 **`lovespace-ai`** 打入，需 **Milvus** 可达、`lovespace.ai.embedding.*` 与 **`spring.ai.vectorstore.milvus.*`**（含 **`embedding-dimension`**）一致；部署时可设 **`LOVESPACE_MILVUS_ENSURE_LOVE_KNOWLEDGE_SCHEMA=true`** 与 **`SPRING_AI_VECTORSTORE_MILVUS_INITIALIZE_SCHEMA=true`** 确保集合就绪。Compose 参考结构见 `DEPLOYMENT.md`（**milvus-etcd**、**milvus**、共用 **minio**）；注意根目录 `docker-compose.yml` / `env.example` 目前未纳入仓库，需自行补齐。嵌入与聊天共用 **`SPRING_AI_DASHSCOPE_API_KEY`**，一般不再需要仅为 RAG 配置 OpenAI Key
+2. **前端构建**：ECharts 独立 chunk 约 1 MB 会触发 >500 kB 告警，已按需懒加载，不影响功能；`npm ci` 在本环境需加 `--registry=https://registry.npmjs.org --replace-registry-host=always`（lock 中部分 tarball 指向 npmmirror 且返回 400）
 3. **邀请流程**：已实现 `/inbox` 与 `pending-invites` API，被邀请方在消息页接受；若仍手调 API，需 `bindingId` 调用 `POST /couple/accept`
 4. **时间轴媒体与静态访问**：直传依赖 `POST /api/v1/timeline/upload`；本机访问依赖 `LocalFileRangeController` 的 `GET /local-files/**`（含 Range）。生产需配置正确的 `public-base-url` 或 OSS；反向代理需正确转发 Range/If-Range，避免破坏视频分段缓冲
 5. **MinIO 浏览器访问**：`endpoint=http://minio:9000` 时浏览器无法解析 `minio`；应配置 `lovespace.minio.public-base-url`（或 Compose `LOVESPACE_MINIO_PUBLIC_BASE_URL`）为公网可访问基址。直链对象匿名 GET 需桶策略允许读，否则 403；详见 `DEPLOYMENT.md`
@@ -26,6 +26,7 @@
 12. **共同计划预算**：若历史数据仅在 `couple_plans.budget_spent` 中、无 `plan_expenses` 流水，接口汇总 `budgetSpent` 可能为 0；需补录消费或自行迁移
 13. **分布式 Session 前端**：须设置 `VITE_SESSION_DISTRIBUTED=true` 并重启 dev server 后 `withCredentials` 才生效；`VITE_API_BASE_URL` 指向另一 origin（如直连 8081）时需后端 CORS 与浏览器 Cookie 策略配合，推荐开发时 baseURL 为空走 Vite `/api` 代理
 14. **Session Cookie**：`LOVESPACE_SESSION` 为 HttpOnly，勿用 `document.cookie` 排查，应使用开发者工具 Application → Cookies
+15. **本机代理**：`HTTP_PROXY` / `HTTPS_PROXY` 会让 `127.0.0.1` 请求返回 502；本地验收用 `curl --noproxy '*'`，无头浏览器加 `--no-proxy-server`
 
 ## 可选后续增强
 

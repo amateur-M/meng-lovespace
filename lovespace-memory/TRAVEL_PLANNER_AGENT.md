@@ -1,6 +1,8 @@
-# 情侣行程规划 Agent — 分阶段实施计划
+# 情侣行程规划 Agent — 分阶段实施计划（未实施）
 
-本文档为 **LoveSpace 情侣出游行程规划 Agent** 的可落地参考计划，基于 **2026-06 代码现状** 与产品目标拆解。实施顺序固定为：
+> **状态（2026-12-05）**：P0 尚未开始；仓库只有单次 LLM 的 `POST /api/v1/ai/travel/plan`，高德客户端仍为 NoOp，无天气客户端、无 `/travel-planner` 路由。本文是启动计划，不代表现有功能。前端任务已按 V2 结构（`app/router.tsx` / 自建 UI）重写路径表述。
+>
+> 本文档为 **LoveSpace 情侣出游行程规划 Agent** 的可落地参考计划，基于 **2026-06 代码现状** 与产品目标拆解。实施顺序固定为：
 
 **P0 准备与契约 → P1 数据增强规划 → P2 Agent 多步编排 → P3 知识库与产品化**
 
@@ -32,7 +34,7 @@
 | 异常映射 | `lovespace-ai/.../controller/AiFeaturesExceptionHandler.java` |
 | Milvus 第二集合 | `lovespace-ai/.../milvus/MilvusSchemaService.java`（`travel_poi_embeddings` 骨架） |
 | 共同计划实体 | `lovespace-user/.../entity/Plan.java`、`plan_tasks` |
-| 共同计划前端 | `lovespace-frontend/src/pages/Plan.tsx` |
+| 共同计划前端 | `lovespace-frontend/src/pages/plan/PlanPage.tsx`（V2） |
 | 运行时配置 | `lovespace-user/src/main/resources/application.yml` |
 
 ---
@@ -390,15 +392,15 @@ flowchart TB
 | P3-11 | API 服务 | `src/services/travelPlanner.ts` | timeout 120000 |
 | P3-12 | 规划页 | `src/pages/TravelPlanner.tsx` | 表单 + 生成 |
 | P3-13 | 结果组件 | `src/components/TravelPlanResult.tsx` | 按日折叠、天气条 |
-| P3-14 | 路由 | `App.tsx`、`AppLayout` | `/travel-planner` |
-| P3-15 | 入口 | Plan 页或顶栏 | 需登录 |
-| P3-16 | 加载态 | TravelPlanner.tsx | 分阶段文案 |
-| P3-17 | 错误提示 | 映射 50201/50301/50401 | Ant Design message |
+| P3-14 | 路由 | `src/app/router.tsx`、`components/layout/AppShell` | `/travel-planner`（V2） |
+| P3-15 | 入口 | Plan 页或顶栏导航（`app/navigation.ts`） | 需登录 |
+| P3-16 | 加载态 | `components/ui/Spinner` + `ui/EmptyState` | 分阶段文案 |
+| P3-17 | 错误提示 | 映射 50201/50301/50401 | `useToast()`（零 UI 组件库） |
 
 **表单字段（与 P0 契约一致）**：
 
 - 出发地、目的地（Input）
-- 日期（RangePicker → startDate/endDate，自动算 days）
+- 日期（自建 `ui/DatePicker` → startDate/endDate，自动算 days）
 - 预算（InputNumber 区间）
 - 偏好（Select tags：浪漫、美食、轻松、拍照…）
 - 节奏（Radio：轻松/适中/紧凑）
@@ -544,13 +546,13 @@ lovespace:
 新会话接手行程规划 Agent 时，按序核对：
 
 - [ ] 读本文档 §0.2 确认当前阶段（P0/P1/P2/P3 哪项 DoD 已勾选）
-- [ ] 读 `progress.md` 对话摘要是否有 travel 相关进度
+- [ ] 读 `CHANGELOG.md` / `progress.md` 是否有 travel 相关进度
 - [ ] 确认 `AmapPlacesClient` 仍为 NoOp 或已替换 Impl
 - [ ] 确认 `application-local.yml` 是否有 amap/weather Key
 - [ ] 跑通 `POST /api/v1/ai/travel/plan` 样例（Postman 或 curl）
 - [ ] 若做 P2：确认 `LLMProvider` 是否已支持 tool calling
 - [ ] 若做 P3：确认 `ensure-travel-poi-schema` 与 Milvus 状态
-- [ ] 若做前端：确认 `App.tsx` 是否已有 `/travel-planner`
+- [ ] 若做前端：确认 `app/router.tsx` 是否已有 `/travel-planner`
 
 **推荐起步（无 Key）**：P0-06/07 → P1 客户端接口 + Mock 实现 → Service 注入 Mock 数据验收 prompt 结构。
 

@@ -8,14 +8,14 @@
 | 项 | 当前值（2026-12-05，会话 J 后） |
 |---|---|
 | 仓库 | 根目录 `meng-lovespace` 为**唯一 Git 仓库**；工作分支 `refactor/ui-v2`，`main` 保持 `c4283b5` 作回滚基线；`origin` = `https://github.com/amateur-M/meng-lovespace.git` |
-| 最近提交 | `refactor/ui-v2`：P0–P6 见 TODO 第三节；此后 `bc555b2`（AI 多模态迁移）；**2026-12-05 迭代**：`9bb5c56`（弹窗焦点/控件/照片墙）、`fadb4b9`（日期组件自建日历）、`8dea6fc`（相册轮播）、`13c0143`/`15dc1f0`（照片墙随机抽样）、`ab3914e`（修改密码）、`a91da78`（下拉组件重设计）、`13c2afa`（照片拍摄地点）、`ec2754e`（日历弹层 portal 化）、`2da66eb`（问答双回复修复）、`69a41e9`（照片弹窗尺寸稳定 + 幻灯片纯图片）。均仅 commit、未 push |
+| 最近提交 | `refactor/ui-v2` 已同步至 `origin/refactor/ui-v2` @ `5d4776b`（P0–P6 + 2026-12-05 功能迭代/缺陷修复，`git ls-remote` 已复核）；本地 `main` @ `c4283b5` 未推送，`origin/main` 仍 `0d92c2d`。关键提交：`bc555b2`（AI 多模态）、`fadb4b9`（自建日历）、`a91da78`（自建下拉）、`ab3914e`（修改密码）、`ec2754e`/`2da66eb`/`69a41e9`（会话 J 四项修复） |
 | 产品 | LoveSpace 情侣向全栈应用：认证 / 情侣绑定 / 时间轴 / 相册 / 私信 / 共同计划 / 纪念日 / AI 能力 / admin 后台 |
 | 当前主线 | 重构 P0–P6 已全部落地（antd 归零、24 路由分包、主包 86 kB、lint 0、色值 0）；**2026-12-05 起进入功能迭代期**：日期组件重设计、相册轮播、照片墙随机抽样、修改密码、下拉组件重设计、照片拍摄地点已交付 |
-| 下一步 | **联调验收与工程化补齐**（连后端端到端冒烟——含修改密码 40020/40021 路径与照片墙随机抽样复核、逐页视觉留档、单测与 CI），含修改密码 40020/40021 路径、照片墙随机抽样、下拉浮层键盘/搜索、拍摄地点保存与展示、**定时消息日历弹层截断回归、问答单回复、照片弹窗尺寸稳定、幻灯片纯图片**复核，见 [TODO.md](./TODO.md) 第一/四节 |
+| 下一步 | ① 连后端端到端冒烟（修改密码 40020/40021、照片墙抽样、日历上翻/跟随滚动、问答单回复、弹窗尺寸、幻灯片、下拉键盘/搜索、拍摄地点）；② 补齐**缺失的根目录 `docker-compose.yml` 与 `env.example`**（当前仓库只有后端/前端 Dockerfile、前端 nginx.conf、前端 `.env.example`）；③ 逐页视觉留档、单测与 CI。见 [TODO.md](./TODO.md) 第一/四节 |
 | 交互组件 | `ui/Select.tsx` / `ui/DatePicker.tsx` 均为**自建浮层**（零第三方日历/下拉库）；DatePicker 弹层 portal 到 body + fixed 定位（空间不足上翻、视口 clamp、跟随滚动），在 overflow-hidden 卡片/弹窗/页面底部均不被截断；嵌套弹窗 ESC 走捕获阶段层级关闭，只关最内层 |
 | 执行口径 | antd 已移除（`src` 内 import 归零，仅注释提及）；`no-restricted-imports` 已全局生效。单测与 CI 是唯一未落地的 P6 项 |
 | 设计基准 | `lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json` |
-| 后端契约 | 重构冻结基线为 **73** 个唯一 `/api/v1` 端点；**2026-12-05 新增修改密码 `PUT /api/v1/user/profile/password`，现 74 个**（业务功能新增，前端 `services/auth.ts` 同步新增）。另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
+| 后端契约 | 重构冻结基线 **73** 个唯一 `/api/v1` 端点；2026-12-05 业务新增修改密码 `PUT /api/v1/user/profile/password`，现 **74** 个（已按 `services/` 字符串复核）。另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
 
 ## 二、新会话 SOP（按顺序读，不必一次全加载）
 
@@ -67,11 +67,11 @@
 | 场景 | 改写 |
 |---|---|
 | 只想确认状态 | 「仅恢复并复述，等我下指令前不要动手」 |
-| 继续重构 | 「按 TODO.md 第一节确认当前阶段（现为 P1），按清单对应章节逐项执行，遇到门禁停下汇报」 |
+| 继续重构 | 「P0–P6 已完成，按 TODO.md 第一节确认当前迭代任务，按清单对应章节执行，遇到门禁停下汇报」 |
 | 后端 / RAG / 部署等非重构任务 | 「按 INDEX.md 路由到对应文档，不必读 FRONTEND_REFACTOR_V2_CHECKLIST.md」 |
 | 换设备或团队协作者 | 追加「文档随 Git 同步，以仓库当前版本为准，不要依赖本地 .workbuddy/memory/」 |
 
-**四个坑**：① 项目绝对路径别省，新会话 cwd 可能不同；② 别一次读全（`progress.md` 约 52KB、`RAG_PHASED_OPTIMIZATION.md` 838 行）；③ 别省「先复述再动手」——P0 起代码已有改动且工作分支是 `refactor/ui-v2`，先确认分支与未提交改动；④ 别忘写回约定，否则 `CHANGELOG.md` / `TODO.md` 会过期，下次会话恢复到旧状态。
+**四个坑**：① 项目绝对路径别省，新会话 cwd 可能不同；② 别一次读全（`FRONTEND_REFACTOR_V2_CHECKLIST.md` 498 行、`RAG_PHASED_OPTIMIZATION.md` 838 行，`progress.md` 已精简为现状摘要）；③ 别省「先复述再动手」——确认当前分支、远端同步状态与工作区改动；④ 别忘写回约定，否则 `CHANGELOG.md` / `TODO.md` 会过期，下次会话恢复到旧状态。
 
 ## 三、当前主线：前端 V2 重构
 
@@ -89,7 +89,7 @@
 - **D1 图标**：从设计稿 SVG 规范化自建 `design/icons.ts` + `Icon.tsx`（24×24 / `currentColor`），零图标库。
 - **D2 服务端状态**：`@tanstack/react-query@^5`；zustand 仅存纯客户端状态；不做乐观更新；WS/SSE 用 `setQueryData` 同步。
 - **D3 响应式**：桌面优先，验收 1440×960、最低 1280；<1280 横向滚动只读降级，**移除现有 6 档响应式导航**。
-- **D4 无设计稿页**：`/emotion` 与 10 个 admin 页按同一 token 重绘，只验功能；不设 `/legacy/*`。
+- **D4 无设计稿页**：`/emotion` 与 11 个 admin 路由（8 CRUD + 仪表盘/登录/无权限）按同一 token 重绘，只验功能；不设 `/legacy/*`。
 - **D5 字体**：`@fontsource/noto-sans-sc` + `@fontsource/outfit` 本地自托管（OFL-1.1），移除 Google Fonts CDN。
 - **D6 表单**：自建 `useForm` + dayjs，不引入 RHF/zod/日历/下拉库。**2026-12-05 演进（用户需求）**：`ui/DatePicker.tsx` 重写为自建日历弹层、`ui/Select.tsx` 重写为自建下拉浮层——「零第三方库」结论不变，「用原生控件 / 不自建下拉浮层」作废，见清单第 8 节附注。
 
@@ -114,12 +114,13 @@
 
 **已知风险 / 前置条件**
 
-- 旧依赖基线已实测（会话 D）：`npm run build` / `lint` 均通过（lint 15 个既有 prettier 警告）；`npm ci` 在本环境需临时指定 npmjs registry（lock 中 391 个 tarball 指向 npmmirror 且返回 400），详见清单第 1.1 节。P1 复核 build / lint / 色值检查仍全通过，warning 数未增加。
-- P2–P6 已全部被页面消费：`components/ui/*`、`common/*`、`hooks/useForm.ts`、`design/tokens.*` / `icons.ts`、`lib/{ws,sse,env,format,api,token}.ts`、`app/{router,ErrorBoundary}.tsx`、`components/layout/*` 均已接入；`lib/upload.ts` 与 `hooks/useAsyncList.ts`、`hooks/useAdminList.ts` 未单独建文件（上传逻辑在 `services/mediaChunkUpload.ts`，后台列表在 `AdminCrudPage` 内）。
-- `/showcase` 已收敛为正式路由（`/showcase`，lazy），仍保留作开发验收页；是否删除待定。字体产物中 8 个 woff 为 Fontsource CSS 冗余声明，浏览器只请求 woff2。
+- 门禁已在当前 HEAD（`5d4776b`）复验：`npm run build` 通过（12.62s，主包 86.93 kB / ECharts 独立 1,036 kB）、`npm run lint` 0 problem、`npm run check:colors` 新增色值 0。`npm ci` 在本环境需临时指定 npmjs registry（lock 中仍有指向 npmmirror 且返回 400 的 tarball），详见清单第 1.1 节。
+- P2–P6 已全部被页面消费：`components/ui/*`、`common/*`、`hooks/*`、`design/tokens.*` / `icons.ts`、`lib/{ws,sse,env,format,api,token,queryKeys}.ts`、`app/{router,ErrorBoundary}.tsx`、`components/layout/*` 均已接入。服务端列表统一走 TanStack Query，Zustand 仅留 `authStore` 与 `coupleStore` 的客户端状态；上传逻辑在 `services/mediaChunkUpload.ts`，后台列表在 `AdminCrudPage`。
+- 后端仅有 8 个 admin CRUD 路由，`configs.tsx` 有 9 份配置（问答文档/会话双 Tab）；`/emotion` 与 `/showcase` 为额外路由。`/showcase` 仍保留作开发验收页，是否删除待定。字体产物中 8 个 woff 为 Fontsource 双格式声明的冗余产物，浏览器只请求 woff2。
 - 本机 `HTTP_PROXY` / `HTTPS_PROXY` 会让 `127.0.0.1` 请求返回 502；本地验收用 `curl --noproxy '*' http://localhost:5173/...`，无头浏览器加 `--no-proxy-server`。
-- P0 已补：`services/http.ts` 增加 401 响应拦截器（清 token + `queryClient.clear()` + 跳转）；`Chat.tsx` 5 个直连接口已收回 `services/message.ts`。**仍未处理**：无 token 刷新机制、WS 重连定时器未清理、`AILoveQA.tsx` 1321 行（P4 专项）。
-- 图标已全部来自 `design/icons.ts`（45 个），无图标库依赖；D1 实现口径修订为「按画板语义重绘 13 个描边图标」（设计稿图标为多图层组合，单层 path 提取会得到碎片）。
+- 401 由 `services/http.ts` 统一清 token + `queryClient.clear()` + 跳转；WS `lib/ws.ts` + `useChatSocket` 已带指数退避与卸载清理，SSE `lib/sse.ts` + `useSseChat` 带 `AbortController` 与 `reset()`。仍未处理：token 刷新机制。
+- 图标全部来自 `design/icons.ts`（45 个），无图标库依赖；D1 实现口径为「按画板语义重绘 13 个描边图标」（设计稿为多图层组合，单层 path 提取会得到碎片）。
+- **部署文件缺口**：仓库未跟踪根目录 `docker-compose.yml` 与 `env.example`；现有 `lovespace-backend/Dockerfile`、`lovespace-frontend/Dockerfile`、`lovespace-frontend/nginx.conf` 与 `.env.example`。部署前需自行补齐编排文件，`DEPLOYMENT.md` 只描述参考结构。
 - 后端 `lovespace-user/src/main/resources/application.yml` 含明文数据库凭据，已随 `0d92c2d` 进入 Git 历史；若仓库公开需脱敏并清理历史（**具体值不在本目录记录**）。
 - 设计稿图片均为渐变占位块，真实照片待产品提供；清单中按占位实现，不视为还原缺陷。
 
@@ -132,4 +133,7 @@
 | **TODO.md** | 待办追踪、阶段看板、续接点 |
 | **INDEX.md** | 按任务路由到全部领域文档 |
 | **FRONTEND_REFACTOR_V2_CHECKLIST.md** | 前端 V2 重构终版清单（唯一任务权威源） |
-| `decisions.md` / `progress.md` / `goals.md` / `blockers.md` | 既有架构决策 / 实现进度 / 目标 / 环境依赖 |
+| `decisions.md` / `progress.md` / `goals.md` / `blockers.md` | 架构决策 / 当前进度 / 目标 / 环境依赖 |
+| `PROJECT_STRUCTURE.md` / `CODING_RULES.md` / `DEPLOYMENT.md` | 目录与 API 速查 / 编码规则 / 部署参考（注意根目录编排文件缺失） |
+| `love-qa-rag.md` / `RAG_OPTIMIZATION.md` / `RAG_PHASED_OPTIMIZATION.md` | 恋爱问答 RAG 现状 / 已落地优化 / 后续阶段计划 |
+| `LOVE_MEMORY_RAG.md` / `TRAVEL_PLANNER_AGENT.md` | **未实施的设计/计划**：情侣记忆库 / 行程规划 Agent |

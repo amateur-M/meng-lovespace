@@ -11,18 +11,17 @@
 - **格式**：4空格缩进；优先使用 Lombok `@Data`；Spring MVC 路径变量与 `@RequestParam` 写显式名称（如 `@RequestParam("coupleId")`）
 - **响应**：对外 JSON 用 `ApiResponse`；业务错误用领域异常（继承 `lovespace-common` 的 `ApiBusinessException`），由 `UserGlobalExceptionHandler` 等 `@RestControllerAdvice` 统一转换
 
-### 前端（TypeScript / React）
-- **栈**：React 18 函数组件 + Hooks；类型明确避免滥用 `any`；路由与布局分离
-- **UI**：Ant Design 主题由 `src/theme/antdTheme.ts` 与 `ConfigProvider` 统一；页面级布局类名与 `index.css` 中 `ls-*` 工具类一致
-- **列表操作**：时间轴 `TimelineItem`、共同计划 `PlanListItem` 采用右上角 ⋯（`MoreOutlined`）+ `Dropdown`；菜单项编辑/删除用图标；删除前 `Modal.confirm`
-- **请求**：经 `services/http.ts` 的 Axios 实例；API 路径与后端 `/api/v1` 对齐；AI 长耗时接口（情感分析、情书）timeout ≥120s；认证接口使用 **手机号**（`login`/`register`），`User` 含 `phone`，邮箱在资料页 `updateProfile` 维护
-- **上传**：大文件分片用 `services/mediaChunkUpload.ts`（`/api/v1/media/uploads`，target: TIMELINE|ALBUM）；单文件直传用 `timeline.uploadTimelineMedia` / `album.uploadAlbumPhoto`
-- **分页**：时间轴记录与相册照片等长列表统一服务端分页 + Ant Design Pagination，默认每页 10 条
-- **WebSocket**：原生 `WebSocket`；URL 由 `VITE_API_BASE_URL` 推导 ws/wss；token 以 query 传递，禁止日志打印完整 token
-- **状态**：认证、情侣等跨页状态用 Zustand；局部列表用组件内 useState/useCallback；`authStore` 使用 `authHydrated`，在 `AppLayout` 完成 hydrate 后再挂载 `Outlet`
-- **样式**：入口 `StyleProvider hashPriority="high"`；`prefers-reduced-motion` 勿对全局 `*` 施加会破坏 body 上浮层动画的规则
-- **纪念日照片墙**：相册 URL 经 `utils/mediaUrl.resolveMediaUrl`；大图预览使用 Ant Design `Image` 的 `preview`（列表与预览 URL 区分见 `decisions.md`「纪念日页面」）
-- **头像与静态资源**：后端返回的相对路径（含 `/local-files/**` 头像）展示前须经 `resolveMediaUrl`（`AppLayout`、`Profile`、`CoupleCard`、`Chat`、`Inbox` 等 Avatar 已统一）
+### 前端（TypeScript / React，V2）
+- **栈**：React 18 函数组件 + Hooks；类型明确避免滥用 `any`；路由在 `app/router.tsx`，布局壳在 `components/layout/{AppShell,AdminShell,AuthShell}`，无 `App.tsx` / `AppLayout`
+- **UI**：零 UI 组件库；统一用 `components/ui/*` + Tailwind，token 唯一来源 `lovespace-ui/变量信息.json` → `design/tokens.css`（禁止新增硬编码色值，`npm run check:colors`）；图标只用 `design/icons.ts` + `common/Icon.tsx`
+- **列表与反馈**：服务端列表用 `useQuery` / `useInfiniteQuery` + `queryKeys`；删除确认用 `useConfirm()` Promise 弹窗，行内操作用图标按钮；成功/失败提示用 `useToast()`
+- **请求**：经 `services/http.ts` 的 Axios 实例；端点字符串只允许在 `services/` 中出现（冻结基线 74 个）；AI 长耗时接口（情感分析、情书、SSE）timeout ≥120s；登录账号为手机号
+- **表单与控件**：统一 `hooks/useForm.ts` + `ui/Form`/`Field`；日期用自建 `ui/DatePicker.tsx` 日历弹层，下拉用自建 `ui/Select.tsx` 浮层；均不引入第三方日历/下拉/表单库，对外 API 保持兼容
+- **上传**：大文件分片用 `services/mediaChunkUpload.ts`（`/api/v1/media/uploads`，target: TIMELINE|ALBUM），保留取消、进度与失败清 key 语义
+- **WebSocket / SSE**：优先用 `lib/ws.ts` + `useChatSocket`、`lib/sse.ts` + `useSseChat`；WS token 以 query 传递且禁止打印完整 token；卸载必须清理连接/定时器与 `AbortController`；实时增量用 `queryClient.setQueryData`，避免在渲染期引入随机数
+- **状态**：服务端数据一律进 TanStack Query；Zustand 仅保留 `authStore`（含 `authHydrated`）与 `coupleStore` 的客户端状态；`RequireAuth` 在 hydrate 完成前渲染加载态，不挂载子路由
+- **样式**：字体 Noto Sans SC + Outfit 本地自托管；`prefers-reduced-motion` 规则仅作用于 `#root`，避免影响 portal 到 body 的浮层动画（ESC 层级关闭走捕获阶段）
+- **媒体 URL**：`/local-files/**` 相对路径（头像、时间轴、相册、纪念日）展示前须经 `utils/mediaUrl.resolveMediaUrl`；相册大图与照片墙用自建 `PhotoViewer` / `PhotoWall`，不依赖 antd `Image` / `Drawer`
 
 ## 注释规范
 
@@ -44,7 +43,7 @@
 
 ### 前端
 - **生产环境**：不依赖 console.log 做功能；必要时仅 console.error 上报开发期问题，合并前尽量移除
-- **用户提示**：成功/失败以 Ant Design message 等与现有页面一致的方式呈现
+- **用户提示**：成功/失败统一走 `useToast()`（与 V2 自建组件一致），不在页面内自行拼装提示 UI
 
 ## 修订
 

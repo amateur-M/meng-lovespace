@@ -2,6 +2,8 @@
 
 本文档基于 **2026-06 代码现状** 与架构评审结论，按固定顺序拆解恋爱问答 RAG 的后续优化：**摄入 → 召回/过滤/重排 → 缓存/隔离/限流/降级 → 观测/评测/发布**。实施时须遵守此顺序，避免在脏数据或未隔离的检索上叠加复杂能力。
 
+**当前状态（2026-12-05）**：阶段 1（摄入/台账）与阶段 2（P2-A 隔离过滤、P2-B 去重重排、P2-C 混合检索、P2-E 引用快照）已落地；仍未开始阶段 3（韧性）与 P2-D。前端路径已升级为 V2（`pages/loveqa/LoveQAPage.tsx`）。
+
 **关联文档**：
 
 | 文档 | 关系 |
@@ -23,7 +25,7 @@
 | 指标 | `lovespace-ai/.../rag/metrics/RagMetricsCollector.java` |
 | HTTP/SSE | `lovespace-user/.../controller/LoveQAController.java` |
 | 历史/MySQL | `lovespace-user/.../service/impl/LoveQaConversationServiceImpl.java` |
-| 前端 | `lovespace-frontend/src/pages/AILoveQA.tsx`、`services/loveQa.ts` |
+| 前端 | `lovespace-frontend/src/pages/loveqa/LoveQAPage.tsx`、`components/feature/loveqa/`、`services/loveQa.ts` |
 | 配置 | `lovespace-user/src/main/resources/application.yml` → `lovespace.ai.rag.*` |
 
 ---
@@ -156,7 +158,7 @@ lovespace.ai.rag:
 
 **后端分层**：`LoveQaDocumentController` → `LoveQaDocumentService` → `DocumentIngestPipeline` + Milvus 删除封装。
 
-**前端**：`AILoveQA.tsx` 增加「知识库管理」Tab 或侧栏入口，展示列表与删除。
+**前端（已落地）**：V2 由 `components/feature/loveqa/KnowledgePanel.tsx` 承担知识库管理（入库/列表/删除），位于 `LoveQAPage.tsx` 侧栏。
 
 **验收**：
 
@@ -190,7 +192,7 @@ lovespace.ai.rag:
 
 **前端**：
 
-- `AILoveQA.tsx` 已传 `coupleId`（来自 coupleStore）；未绑定时禁用入库并提示
+- V2 `LoveQAPage.tsx` 通过 `useCoupleInfo()` 取得 `bindingId` 作为 `coupleId`；未绑定时禁用提问并提示
 
 **验收**：
 
@@ -738,7 +740,7 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 
 ## 8. 文档维护约定
 
-- 每完成一个 Sprint，更新 [progress.md](./progress.md) 任务摘要
+- 每完成一个 Sprint，更新 [CHANGELOG.md](./CHANGELOG.md) 与 [progress.md](./progress.md) 状态摘要
 - 表结构、filter 规则、降级策略变更同步 [decisions.md](./decisions.md)
 - API 变更同步 [love-qa-rag.md](./love-qa-rag.md) 与 [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md)
 - 本文件版本：在文首记录 `最后更新：YYYY-MM-DD` 与已完成 Sprint 勾选
@@ -747,7 +749,7 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 
 ## 9. 会话接续 checklist
 
-新开 Cursor 窗口继续 RAG 优化时，按本节操作即可恢复上下文，**不必**重读整个 `memory/` 或全仓代码。
+新会话继续 RAG 优化时，按本节操作即可恢复上下文，**不必**重读整个 `lovespace-memory/` 或全仓代码。
 
 ### 9.1 开场：文档加载顺序
 
@@ -771,9 +773,9 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 你是 LoveSpace 全栈开发助手，继续 RAG 优化工作。
 
 请先读：
-1. memory/INDEX.md（路由）
-2. memory/RAG_PHASED_OPTIMIZATION.md（分阶段计划）
-3. memory/progress.md（最近任务摘要）
+1. lovespace-memory/SESSION_BOOTSTRAP.md（当前状态与约束）
+2. lovespace-memory/RAG_PHASED_OPTIMIZATION.md（分阶段计划）
+3. lovespace-memory/progress.md（当前状态摘要）
 
 当前进度：
 - 阶段：[1 摄入 / 2 召回 / 3 韧性 / 4 观测]
@@ -784,9 +786,9 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 本次目标：[具体要完成的一件事]
 
 约束：
-- 遵守 .cursor/rules/lovespace-coding-standards.mdc
+- 遵守 lovespace-memory/CODING_RULES.md（仓库内无 `.cursor/rules/`）
 - 按 RAG_PHASED_OPTIMIZATION 阶段顺序，不跳阶段
-- 重大变更同步 memory/decisions.md 与 progress.md
+- 重大变更同步 lovespace-memory/decisions.md 与 progress.md
 - 未明确要求不要 git commit
 
 读完上述文档后，先简要复述当前阶段 DoD 与本次任务，再开始实现。
@@ -799,17 +801,17 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 | 改入库 | `LoveQAController.java`、`DocumentIngestPipeline.java` |
 | 改检索 / Prompt | `LoveQAService.java`、`PromptCompressor.java` |
 | 改缓存 / 指标 | `CachedEmbeddingModel.java`、`RagMetricsCollector.java` |
-| 改前端问答页 | `lovespace-frontend/src/pages/AILoveQA.tsx`、`services/loveQa.ts` |
+| 改前端问答页 | `lovespace-frontend/src/pages/loveqa/LoveQAPage.tsx`、`components/feature/loveqa/`、`services/loveQa.ts` |
 | 改配置 | `lovespace-user/src/main/resources/application.yml` |
-| 新建 SQL | `lovespace-user/src/main/resources/sql/` + `memory/blockers.md` |
+| 新建 SQL | `lovespace-user/src/main/resources/sql/` + `lovespace-memory/blockers.md` |
 
 ### 9.4 收工：写回 memory（供下次接续）
 
-**A. 更新 [progress.md](./progress.md)** — 在「对话任务摘要」追加或修订：
+**A. 更新 [CHANGELOG.md](./CHANGELOG.md) 与 [progress.md](./progress.md)** — 在改动记录与状态摘要中修订：
 
 ```markdown
-### RAG 分阶段优化（YYYY-MM-DD 起）
-- **计划文档**：memory/RAG_PHASED_OPTIMIZATION.md
+### RAG 分阶段优化（YYYY-MM-DD）
+- **计划文档**：lovespace-memory/RAG_PHASED_OPTIMIZATION.md
 - **当前**：阶段 N / Sprint M / 任务 Px-y
 - **已完成**：…
 - **进行中**：…
@@ -821,15 +823,15 @@ Sprint 7  ─ 灰度 + 在线采样 + 看板
 
 **C. 若变更表结构、filter、降级策略** — 同步 [decisions.md](./decisions.md)；API 变更同步 [love-qa-rag.md](./love-qa-rag.md)。
 
-### 9.5 默认起点（尚未开工时）
+### 9.5 当前起点（2026-12-05）
 
-若 `progress.md` 尚无 RAG 分阶段条目，默认从：
+阶段 1 与阶段 2（P2-A/B/C/E）已完成。下一次继续时从：
 
-- **阶段 1 → Sprint 1 → P1-A**：MySQL 文档台账 + `coupleId` 服务端校验 + list/delete API
+- **阶段 3 韧性**（限流 / 降级 / Embedding 批量缓存）或 **P2-D Query rewrite** 开始；不再从 P1-A 起步。
 
 ### 9.6 不必重复做的事
 
-- 不必让 Agent 一次性加载全部 `memory/` 文档
+- 不必让 Agent 一次性加载全部 `lovespace-memory/` 文档
 - 不必重讲 Milvus + DashScope + SSE 基础（见 `love-qa-rag.md`）
 - 不必重审 2026-05 四项已落地优化，除非修改对应实现文件
 
