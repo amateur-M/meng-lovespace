@@ -15,6 +15,7 @@ import type { AlbumPhoto } from '../../../services/album'
 import { unwrap } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
 import { toInputDateValue } from '../../../lib/date'
+import { parseLocation, locationText } from '../../../utils/timelineFields'
 import { resolveMediaUrl } from '../../../utils/mediaUrl'
 import { cx } from '../../../lib/cx'
 
@@ -54,13 +55,17 @@ function PhotoViewerPanel({
     initialValues: {
       description: photo.description ?? '',
       takenDate: toInputDateValue(photo.takenDate),
+      locationName: parseLocation(photo.locationJson)?.name ?? '',
     },
-    rules: { description: { max: 200 } },
+    rules: { description: { max: 200 }, locationName: { max: 100 } },
     onSubmit: async (values) => {
       unwrap(
         await updateAlbumPhoto(albumId, photo.id, {
           description: values.description.trim() || null,
           takenDate: values.takenDate || null,
+          locationJson: values.locationName.trim()
+            ? JSON.stringify({ name: values.locationName.trim() })
+            : null,
         }),
         '保存失败',
       )
@@ -94,6 +99,7 @@ function PhotoViewerPanel({
   }, [playing, index, photos.length, onIndexChange])
 
   const liked = photo.isFavorite === 1
+  const locationLabel = locationText(parseLocation(photo.locationJson))
 
   const onDelete = async () => {
     const ok = await confirm({
@@ -138,9 +144,17 @@ function PhotoViewerPanel({
           </div>
 
           <div className="mt-3 flex items-center justify-between">
-            <p className="text-caption text-secondary">
-              {index + 1} / {photos.length}
-              {photo.takenDate ? ` · 拍摄于 ${formatDate(photo.takenDate)}` : ''}
+            <p className="flex flex-wrap items-center gap-x-2 text-caption text-secondary">
+              <span className="font-numeral">
+                {index + 1} / {photos.length}
+              </span>
+              {photo.takenDate ? <span>· 拍摄于 {formatDate(photo.takenDate)}</span> : null}
+              {locationLabel ? (
+                <span className="flex items-center gap-1 text-brand-deep">
+                  <Icon name="pin" size={12} />
+                  {locationLabel}
+                </span>
+              ) : null}
             </p>
             <div className="flex items-center gap-1">
               {photos.length > 1 ? (
@@ -193,6 +207,21 @@ function PhotoViewerPanel({
                 id="photo-taken-date"
                 value={editForm.values.takenDate}
                 onChange={(value) => editForm.setValue('takenDate', value)}
+              />
+            </Field>
+            <Field
+              label="拍摄地点"
+              htmlFor="photo-location"
+              hint="选填，如城市、景点"
+              error={editForm.errors.locationName}
+            >
+              <Input
+                id="photo-location"
+                placeholder="如：江滩公园"
+                prefix={<Icon name="pin" size={16} />}
+                maxLength={100}
+                {...editForm.getInputProps('locationName')}
+                invalid={Boolean(editForm.errors.locationName)}
               />
             </Field>
             <Button type="submit" block loading={editForm.isSubmitting}>

@@ -6,6 +6,7 @@ import { cx } from '../../../lib/cx'
 import { resolveMediaUrl } from '../../../utils/mediaUrl'
 import { isTimelineVideoUrl } from '../../../utils/timelineMedia'
 import { formatShortDate } from '../../../lib/format'
+import { parseLocation, locationText } from '../../../utils/timelineFields'
 import type { AlbumPhoto } from '../../../services/album'
 
 export type PhotoWallProps = {
@@ -20,6 +21,11 @@ function captionOf(photo: AlbumPhoto): string {
   if (photo.description?.trim()) return photo.description
   if (photo.takenDate) return `摄于 ${formatShortDate(photo.takenDate)}`
   return '这一天的小美好'
+}
+
+/** 地点沿用时间轴的 location_json 结构（{name, lat, lng}），无地名时回退经纬度 */
+function locationOf(photo: AlbumPhoto): string | null {
+  return locationText(parseLocation(photo.locationJson))
 }
 
 /**
@@ -52,6 +58,7 @@ export function PhotoWall({ photos, className }: PhotoWallProps) {
         {photos.map((photo, index) => {
           const src = resolveMediaUrl(photo.thumbnailUrl || photo.imageUrl)
           const video = isTimelineVideoUrl(photo.imageUrl)
+          const location = locationOf(photo)
           return (
             <li
               key={photo.id}
@@ -93,10 +100,20 @@ export function PhotoWall({ photos, className }: PhotoWallProps) {
                   <span className="line-clamp-2 text-caption leading-[18px] text-secondary">
                     {captionOf(photo)}
                   </span>
-                  {photo.takenDate ? (
-                    <span className="mt-1 flex items-center gap-1 text-caption text-muted">
-                      <Icon name="calendar" size={12} />
-                      {formatShortDate(photo.takenDate)}
+                  {photo.takenDate || location ? (
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-muted">
+                      {photo.takenDate ? (
+                        <span className="flex items-center gap-1">
+                          <Icon name="calendar" size={12} />
+                          {formatShortDate(photo.takenDate)}
+                        </span>
+                      ) : null}
+                      {location ? (
+                        <span className="flex items-center gap-1">
+                          <Icon name="pin" size={12} />
+                          {location}
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                 </span>
@@ -155,13 +172,31 @@ export function PhotoWall({ photos, className }: PhotoWallProps) {
                 className="max-h-[64vh] w-full rounded-image object-contain"
               />
             )}
-            <figcaption className="flex items-center justify-between gap-4">
-              <p className="text-body text-secondary">{captionOf(active)}</p>
-              {active.isFavorite ? (
-                <span className="flex items-center gap-1.5 text-caption text-brand">
-                  <Icon name="heart" size={14} />
-                  最爱
-                </span>
+            <figcaption className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-4">
+                <p className="text-body text-secondary">{captionOf(active)}</p>
+                {active.isFavorite ? (
+                  <span className="flex items-center gap-1.5 text-caption text-brand">
+                    <Icon name="heart" size={14} />
+                    最爱
+                  </span>
+                ) : null}
+              </div>
+              {active.takenDate || locationOf(active) ? (
+                <div className="flex flex-wrap items-center gap-3 text-caption text-muted">
+                  {active.takenDate ? (
+                    <span className="flex items-center gap-1">
+                      <Icon name="calendar" size={12} />
+                      {formatShortDate(active.takenDate)}
+                    </span>
+                  ) : null}
+                  {locationOf(active) ? (
+                    <span className="flex items-center gap-1">
+                      <Icon name="pin" size={12} />
+                      {locationOf(active)}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
             </figcaption>
           </figure>

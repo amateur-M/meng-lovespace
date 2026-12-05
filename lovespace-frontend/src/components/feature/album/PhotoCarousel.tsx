@@ -4,6 +4,7 @@ import { Icon } from '../../common/Icon'
 import { cx } from '../../../lib/cx'
 import { resolveMediaUrl } from '../../../utils/mediaUrl'
 import { formatShortDate } from '../../../lib/format'
+import { parseLocation, locationText } from '../../../utils/timelineFields'
 import type { AlbumPhoto } from '../../../services/album'
 
 export type PhotoCarouselProps = {
@@ -20,6 +21,11 @@ function captionOf(photo: AlbumPhoto): string {
   return (
     photo.description?.trim() || (photo.takenDate ? `摄于 ${formatShortDate(photo.takenDate)}` : '')
   )
+}
+
+/** 地点沿用时间轴的 location_json 结构（{name, lat, lng}） */
+function locationOf(photo: AlbumPhoto): string | null {
+  return locationText(parseLocation(photo.locationJson))
 }
 
 /**
@@ -47,6 +53,10 @@ export function PhotoCarousel({ photos, albumId, albumName, className }: PhotoCa
   if (count === 0) return null
 
   const shift = (offset: number) => setIndex((prev) => (prev + offset + count) % count)
+  const current = photos[index]
+  const caption = captionOf(current)
+  const location = locationOf(current)
+  const showOverlay = Boolean(caption || current.takenDate || location)
 
   return (
     <div
@@ -80,15 +90,23 @@ export function PhotoCarousel({ photos, albumId, albumName, className }: PhotoCa
             )
           })}
 
-          {/* 描述浮层：照片故事与日期 */}
-          {captionOf(photos[index]) ? (
-            <div className="absolute bottom-4 left-4 right-4 flex items-center gap-3">
-              <span className="max-w-[70%] truncate rounded-chip bg-ink/55 px-4 py-1.5 text-caption text-surface backdrop-blur-[2px]">
-                {captionOf(photos[index])}
-              </span>
-              {photos[index].takenDate ? (
+          {/* 描述浮层：照片故事、拍摄日期与地点 */}
+          {showOverlay ? (
+            <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center gap-2">
+              {caption ? (
+                <span className="max-w-[70%] truncate rounded-chip bg-ink/55 px-4 py-1.5 text-caption text-surface backdrop-blur-[2px]">
+                  {caption}
+                </span>
+              ) : null}
+              {current.takenDate ? (
                 <span className="rounded-chip bg-ink/55 px-3 py-1.5 font-numeral text-caption text-surface">
-                  {formatShortDate(photos[index].takenDate)}
+                  {formatShortDate(current.takenDate)}
+                </span>
+              ) : null}
+              {location ? (
+                <span className="flex items-center gap-1 rounded-chip bg-ink/55 px-3 py-1.5 text-caption text-surface">
+                  <Icon name="pin" size={12} />
+                  {location}
                 </span>
               ) : null}
             </div>
