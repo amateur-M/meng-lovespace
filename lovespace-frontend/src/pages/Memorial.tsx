@@ -35,7 +35,8 @@ export default function Memorial() {
 
   const albumsQuery = useAlbums(coupleId)
   const firstAlbumId = albumsQuery.data?.[0]?.id ?? null
-  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 12)
+  // 拉大候选池，每次加载随机抽取上墙，避免固定照片重复出现
+  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 50)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MemorialDay | null>(null)
@@ -55,7 +56,16 @@ export default function Memorial() {
   }, [upcomingQuery.data])
 
   const next = nextQuery.data
-  const photos = photosQuery.data?.photos ?? []
+  // Fisher-Yates 洗牌后取 12 张；依赖照片数据本体，仅在重新加载时重新抽样
+  const photos = useMemo(() => {
+    const pool = photosQuery.data?.photos ?? []
+    const shuffled = [...pool]
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+    return shuffled.slice(0, 12)
+  }, [photosQuery.data])
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.memorial.all(coupleId ?? '') })
