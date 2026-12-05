@@ -48,6 +48,7 @@
 5. **私密消息 WebSocket**：连接 URL 携带 `?token=<JWT>`；连接后先发 `subscribe`（含 `coupleId`）再收发业务 JSON。分布式 Session 不替代 WS 的 query token，浏览器仍依赖登录返回的 JWT 存 localStorage 连接 WS
 6. **CORS**：`DistributedSessionCorsConfig` 仅在 `lovespace.session.distributed.enabled=true` 时注册 `CorsConfigurationSource`（`allowCredentials(true)` + localhost/127.0.0.1 originPattern），供前端跨域直连 API 时携带 Session Cookie；同源 Vite 代理通常不需要
 7. **后台 RBAC（2026-06）**：`users.role`：`0=USER`（注册默认）、`1=ADMIN`。JWT 新增 `role` claim；`JwtAuthenticationFilter` 设置 `ROLE_USER` / `ROLE_ADMIN`。`/api/v1/admin/**` 需 `hasRole("ADMIN")`；原 `/users` 管理接口已移除，迁入 `AdminUserController`。首个管理员：`lovespace.admin.bootstrap-phone`（库中尚无 ADMIN 时启动提升指定手机号用户）；或执行 `sql/users_add_role.sql` 后手动 `UPDATE users SET role=1 WHERE phone=...`。注册与资料接口不可修改 `role`
+8. **修改密码（2026-12-05）**：`PUT /api/v1/user/profile/password`，`ChangePasswordRequest(oldPassword, newPassword)` 均需 6-72 位；BCrypt `matches` 校验旧密码，错误返回 `40020`，新旧相同返回 `40021`；新密码 `PasswordEncoder.encode` 后落库。密码明文/哈希均不写日志。前端 Profile 页弹窗含二次确认校验，后端业务码错误信息直接回显
 
 ## 前端全局样式与登录态
 
@@ -56,13 +57,13 @@
 3. `authStore`：`authHydrated` 表示是否完成 localStorage/Session 恢复；`AppLayout` 在 `authHydrated` 前不渲染子路由，避免 `Navigate → /login` 与 hydrate 异步竞态
 4. **分布式 Session 前端**：环境变量 `VITE_SESSION_DISTRIBUTED=true` 时 axios `withCredentials: true`；修改后需重启 Vite。开发推荐 `VITE_API_BASE_URL` 留空走代理，减少跨域 Cookie 问题
 
-## 纪念日页面（前端）
+## 纪念日页面（前端 V2，2026-12-05 更新）
 
-1. **版心**：与主导航一致，页面根容器使用 `w-full`，由 `AppLayout` 内容区 `mx-auto max-w-6xl` 统一限宽，避免纪念日单独 `max-w-4xl` 变窄
-2. **照片墙数据源**：从相册 `listAlbums` + `listAlbumPhotos` 聚合近期照片；环绕式双环错落为前端 `memorialRingSlots` 纯布局，与纪念日 DDL 无直接字段关联
-3. **预览**：相册缩略图列表展示，`antd` **`Image`** 开启 `preview`，预览 URL 优先 `imageUrl`（无则回退缩略图）
-4. **信息架构**：「下一次心动 / 倒计时 / 祝福语」整块在**照片墙上方**；**页内不设月历**、标题区不设主「新建」按钮；新建以 **FloatButton** 为主，折叠「全部纪念日」仅列表与编辑/删除
-5. **装饰与字体**：背景爱心/星光为 SVG（非 emoji）；`index.html` 可引入 Caveat、马善政等；`index.css` 中 `memorial-*` 动画在 `prefers-reduced-motion` 下关闭或减弱
+1. **版心**：V2 布局壳统一（固定 240px 侧栏 + 64px 顶栏 + 48px 页边距，无 Footer），页面根容器 `flex flex-col gap-section`
+2. **照片墙数据源**：`useAlbums` 取第一个相册 + `useRandomPhotoWall(firstAlbumId)`（候选池 50 张、Fisher-Yates 洗牌取 12）；**抽样在 queryFn 请求层完成**（渲染期禁 `Math.random`，react-hooks/purity），独立 `queryKeys.album.photoWall` 缓存
+3. **照片墙排版**：`feature/memorial/PhotoWall.tsx` 拍立得错落墙——CSS columns 瀑布流、`--tilt` CSS 变量交替倾斜、hover 回正上浮、`animate-wall-in` 逐张入场、每张展示描述/拍摄日期/收藏心标；灯箱支持 ←/→ 键盘与按钮切换、序号指示；外层 softPink/glowPink 柔光底衬
+4. **信息架构**：倒计时 hero 在照片墙上方（含主「创建纪念日」按钮）；「所有纪念日」列表在下方，行内编辑/删除；`MemorialForm` 弹窗新建/编辑
+5. **描述回退链**：照片 caption = `description` → `摄于 takenDate` → 「这一天的小美好」
 
 ## 业务规则摘录
 
@@ -149,11 +150,11 @@
 
 ## 前端视觉
 
-1. **主题**：暖色（玫瑰主色、页面背景 `#fff1f2`）；字体 Inter；Ant Design token 集中在 `src/theme/antdTheme.ts`
-2. **相册网格**：缩略图统一 1:1 裁切展示
-3. **相册列表改名**：不使用卡片角标按钮与相册内页「编辑名称」；仅封面点击进入相册；双击相册名称内联编辑，回车保存、Esc 取消（名称 title 提示「双击编辑名称」）。灯箱 `PhotoViewer` 提供编辑信息 Drawer（描述、拍摄日、地点、标签），zIndex 高于灯箱
+1. **主题（V2）**：token 单一来源 `lovespace-ui/变量信息.json` → `design/tokens.css` → Tailwind `theme.extend`；主色玫瑰 `#E3789C`、背景奶油白；字体 Noto Sans SC + Outfit 本地自托管；**零 UI 组件库**（antd 已移除），禁止新增硬编码色值（`npm run check:colors`）
+2. **相册网格（V2）**：`AlbumCard` 封面 4:3；首页顶部「最近回忆」`PhotoCarousel` 大图轮播（4s 自动播放悬停暂停、描述浮层）；纪念日页用 `PhotoWall` 拍立得错落墙（见「纪念日页面」节）
+3. **相册改名（V2）**：`AlbumCard` 右上角编辑图标按钮开 Modal 表单改名（`useForm` 校验）；灯箱 `PhotoViewer` 编辑照片信息（描述、拍摄日期 DatePicker 等）走表单弹窗
 4. **时间轴评论列表**：列表刷新导致 `record.commentCount` 变化且评论区展开时，须重拉评论（`TimelineRecordSocial` 依赖 `record.commentCount` 等，避免条数变而列表陈旧）
-5. **列表卡片操作**：时间轴记录 `TimelineItem`、共同计划 `TaskItem` 与侧栏 `PlanListItem` 采用右上角 ⋯（MoreOutlined）+ Dropdown；编辑/删除与时间轴一致；删除前 `Modal.confirm`（任务/计划文案区分）。详情区 `PlanDetailHero`：主按钮「编辑」+ 圆形菜单仅「删除计划」，避免与侧栏重复同一套大卡片
+5. **列表卡片操作（V2）**：自建 `useConfirm()` Promise 弹窗替代 `Modal.confirm`；行内图标按钮（edit/trash）替代 antd Dropdown，44px 热区、`focus-visible` 环
 
 ## 部署与对象存储（摘要）
 

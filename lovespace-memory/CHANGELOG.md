@@ -4,6 +4,18 @@
 > 标签：`[结构]` 仓库/目录 · `[文档]` 文档 · `[决策]` 方案定稿 · `[前端]` · `[后端]` · `[修复]` · `[安全]`。
 > 本文件记录「做了什么」；「要做什么」写在 [TODO.md](./TODO.md)，逐文件明细以 [FRONTEND_REFACTOR_V2_CHECKLIST.md](./FRONTEND_REFACTOR_V2_CHECKLIST.md) 为准。
 
+## 2026-12-05
+
+### 会话 H · 组件与功能迭代（日期组件 / 相册轮播 / 照片墙随机 / 修改密码）
+
+- [前端] **日期组件重设计**（`fadb4b9`）：`ui/DatePicker.tsx` 由原生 `input[type=date]` 包装重写为**自建日历弹层**——周一起始、今天标记、min/max 禁选、`withTime` 面板内选时:分、可清空；ESC 走捕获阶段拦截，嵌套 Modal 时优先关日历不连带关弹窗。对外 API 不变，12 处调用零改动。**D6 决策演进**（用户需求驱动）：保留「零第三方日历库」，放弃「原生控件包装」，见 decisions.md 与 SESSION_BOOTSTRAP。
+- [前端] **相册首页「最近回忆」轮播**（`8dea6fc`）：新增 `feature/album/PhotoCarousel.tsx`——4s 自动播放（悬停暂停）、淡入 + 微缩放切换、箭头/圆点控制、描述与拍摄日期浮层、点击进来源相册。方案评估：**相册网格保留为一览导航，轮播仅作顶部精选展示**（纯轮播会牺牲浏览效率）。
+- [前端] **纪念日照片墙随机抽样**（`13c0143` + `15dc1f0`）：新增 `hooks/useRandomPhotoWall`——候选池 50 张 Fisher-Yates 洗牌取 12 张上墙，每次数据加载重新抽样；抽样在 queryFn（请求层）完成以满足 `react-hooks/purity`（渲染期禁止 `Math.random`）；独立 `queryKeys.album.photoWall` 避免抽样结果污染整页照片缓存。
+- [安全] **修改密码端到端**（`ab3914e`）：后端新增 `PUT /api/v1/user/profile/password`（`ChangePasswordRequest` DTO，BCrypt `matches` 校验旧密码；旧密码错误 `40020`、新旧相同 `40021`；密码明文/哈希均不落日志，沿用 JWT 认证链）；前端 Profile 页新增修改密码弹窗（必填 / 6-72 位 / 新旧不同 / 二次一致校验，后端错误信息回显，`autoComplete` 语义正确）。**后端唯一端点数 73 → 74**（业务功能新增，非重构契约漂移）。
+- [门禁] 前端 `npm run build` 通过（12.03s）、`npm run lint` 0 problem、`check:colors` 新增硬编码色值 0；后端 `mvn -pl lovespace-user -am compile` 通过（JDK 21 + `~/.m2/wrapper` 的 maven 3.8.7，需 `-Dmaven.compiler.source/target=21` 绕过 pom 未锁版本的旧 compiler 插件 3.1）。
+- [修复] **会话 G（同日上午，`9bb5c56`）**：Modal 焦点管理 effect 不再依赖每次渲染变化的 `onClose`（`onCloseRef` 模式），修复弹窗内输入一个字符即失焦；Input 边框 hover/focus/invalid 过渡；Switch 重构为胶囊轨道 + 白色圆钮；新增 `feature/memorial/PhotoWall.tsx` 拍立得错落照片墙（masonry + 交替倾斜 + 入场动画 + 描述 + 灯箱切换）并接入 Memorial 页。
+- [文档] 本批写回：SESSION_BOOTSTRAP（速览 / D6 / 端点数）、TODO（功能迭代记录）、decisions（认证与安全 / 纪念日页面 / 前端视觉）、重构清单 D6 演进附注。
+
 ## 2026-11-09
 
 ### 会话 F · 前端 V2 重构 P2–P6 执行（P2/P3/P4/P5/P6 全部落地）

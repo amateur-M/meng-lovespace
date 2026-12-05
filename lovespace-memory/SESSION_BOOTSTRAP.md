@@ -5,16 +5,16 @@
 
 ## 一、30 秒速览
 
-| 项 | 当前值（2026-11-09，会话 F 后） |
+| 项 | 当前值（2026-12-05，会话 H 后） |
 |---|---|
 | 仓库 | 根目录 `meng-lovespace` 为**唯一 Git 仓库**；工作分支 `refactor/ui-v2`，`main` 保持 `c4283b5` 作回滚基线；`origin` = `https://github.com/amateur-M/meng-lovespace.git` |
-| 最近提交 | `main` = `c4283b5`；`refactor/ui-v2` 已推进到 P6：`e77170f`/`b031660`（P0）、`028851e`/`d129510`（P1）、`26ac2ab`（P2）、`49c15b7`/`52c9583`（P3）、`5a51128`（P4）、`6883a1d`（P5）、`0c8c038`（P6）。均仅 commit、未 push |
+| 最近提交 | `refactor/ui-v2`：P0–P6 见 TODO 第三节；此后 `bc555b2`（AI 多模态迁移）；**2026-12-05 迭代**：`9bb5c56`（弹窗焦点/控件/照片墙）、`fadb4b9`（日期组件自建日历）、`8dea6fc`（相册轮播）、`13c0143`/`15dc1f0`（照片墙随机抽样）、`ab3914e`（修改密码）。均仅 commit、未 push |
 | 产品 | LoveSpace 情侣向全栈应用：认证 / 情侣绑定 / 时间轴 / 相册 / 私信 / 共同计划 / 纪念日 / AI 能力 / admin 后台 |
-| 当前主线 | **前端 V2 重构 P0–P6 已全部落地**：antd 物理移除、24 路由 lazy 分包（主包 86 kB）、13 个画板页 + 后台重绘、Query 全量迁移、WS/SSE 与分片上传修复；lint 0 problem、新增硬编码色值 0、73 端点 diff 0 |
-| 下一步 | **联调验收与工程化补齐**（连后端端到端冒烟、逐页视觉留档、单测与 CI），见 [TODO.md](./TODO.md) 第一/四节 |
+| 当前主线 | 重构 P0–P6 已全部落地（antd 归零、24 路由分包、主包 86 kB、lint 0、色值 0）；**2026-12-05 起进入功能迭代期**：日期组件重设计、相册轮播、照片墙随机抽样、修改密码已交付 |
+| 下一步 | **联调验收与工程化补齐**（连后端端到端冒烟——含修改密码 40020/40021 路径与照片墙随机抽样复核、逐页视觉留档、单测与 CI），见 [TODO.md](./TODO.md) 第一/四节 |
 | 执行口径 | antd 已移除（`src` 内 import 归零，仅注释提及）；`no-restricted-imports` 已全局生效。单测与 CI 是唯一未落地的 P6 项 |
 | 设计基准 | `lovespace-ui/index.html`（13 个 1440×960 画板）+ `lovespace-ui/变量信息.json` |
-| 后端契约 | **冻结**：73 个唯一 `/api/v1` 端点、约 90 处调用点（P0 复核 diff 0），另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
+| 后端契约 | 重构冻结基线为 **73** 个唯一 `/api/v1` 端点；**2026-12-05 新增修改密码 `PUT /api/v1/user/profile/password`，现 74 个**（业务功能新增，前端 `services/auth.ts` 同步新增）。另有 WS `/ws/chat`、SSE `chat/stream`、分片上传 |
 
 ## 二、新会话 SOP（按顺序读，不必一次全加载）
 
@@ -90,7 +90,7 @@
 - **D3 响应式**：桌面优先，验收 1440×960、最低 1280；<1280 横向滚动只读降级，**移除现有 6 档响应式导航**。
 - **D4 无设计稿页**：`/emotion` 与 10 个 admin 页按同一 token 重绘，只验功能；不设 `/legacy/*`。
 - **D5 字体**：`@fontsource/noto-sans-sc` + `@fontsource/outfit` 本地自托管（OFL-1.1），移除 Google Fonts CDN。
-- **D6 表单**：自建 `useForm` + 原生 `date`/`datetime-local` + dayjs；不引入 RHF/zod/日历库，不自建日历面板。
+- **D6 表单**：自建 `useForm` + dayjs，不引入 RHF/zod/日历库。**2026-12-05 演进（用户需求）**：`ui/DatePicker.tsx` 由原生 `input[type=date]` 包装重写为自建日历弹层——「零第三方库」结论不变，「用原生控件」作废，见清单第 8 节附注。
 
 **最终依赖**：移除 `antd`、`@ant-design/cssinjs`；仅新增 1 个数据层包 + 2 个字体包；保留 `react-router-dom` / `zustand` / `axios` / `dayjs` / `echarts`。
 
