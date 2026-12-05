@@ -17,6 +17,7 @@ import { useConfirm } from '../components/common/ConfirmDialog'
 import { useForm } from '../hooks/useForm'
 import { useCoupleInfo } from '../hooks/useCouple'
 import { useAuthStore } from '../stores/authStore'
+import { changePassword } from '../services/auth'
 import { updateCoupleStartDate } from '../services/couple'
 import { queryKeys } from '../lib/queryKeys'
 import { useQueryClient } from '@tanstack/react-query'
@@ -60,6 +61,7 @@ export default function Profile() {
 
   const [editOpen, setEditOpen] = useState(false)
   const [dateOpen, setDateOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [avatarLoading, setAvatarLoading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
@@ -103,6 +105,34 @@ export default function Profile() {
       toast.success('恋爱开始日已更新')
       setDateOpen(false)
       await queryClient.invalidateQueries({ queryKey: queryKeys.couple.info() })
+    },
+  })
+
+  const passwordForm = useForm({
+    initialValues: { oldPassword: '', newPassword: '', confirmPassword: '' },
+    rules: {
+      oldPassword: { required: '请输入当前密码' },
+      newPassword: {
+        required: '请输入新密码',
+        min: 6,
+        max: 72,
+        validate: (value, values) =>
+          value && value === values.oldPassword ? '新密码不能与当前密码相同' : undefined,
+      },
+      confirmPassword: {
+        required: '请再次输入新密码',
+        validate: (value, values) =>
+          value !== values.newPassword ? '两次输入的密码不一致' : undefined,
+      },
+    },
+    onSubmit: async (values) => {
+      const resp = await changePassword({
+        oldPassword: values.oldPassword,
+        newPassword: values.newPassword,
+      })
+      if (resp.code !== 0) throw new Error(resp.message || '修改失败，请重试')
+      toast.success('密码已更新，下次登录请使用新密码')
+      setPasswordOpen(false)
     },
   })
 
@@ -265,8 +295,11 @@ export default function Profile() {
           <ActionRow
             icon="lock"
             label="修改密码"
-            hint="联系空间管理员重置"
-            onClick={() => toast.info('修改密码功能待接入，请联系空间管理员')}
+            hint="为了账号安全，建议定期更换"
+            onClick={() => {
+              passwordForm.reset()
+              setPasswordOpen(true)
+            }}
           />
           <ActionRow
             icon="download"
@@ -336,6 +369,80 @@ export default function Profile() {
           </Field>
           {editForm.submitError ? (
             <p className="text-caption text-error">{editForm.submitError}</p>
+          ) : null}
+        </Form>
+      </Modal>
+
+      <Modal
+        open={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+        title="修改密码"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPasswordOpen(false)}>
+              取消
+            </Button>
+            <Button
+              onClick={() => void passwordForm.handleSubmit()}
+              loading={passwordForm.isSubmitting}
+            >
+              确认修改
+            </Button>
+          </>
+        }
+      >
+        <Form onSubmit={passwordForm.handleSubmit} noValidate>
+          <Field
+            label="当前密码"
+            htmlFor="profile-old-password"
+            required
+            error={passwordForm.errors.oldPassword}
+          >
+            <Input
+              id="profile-old-password"
+              type="password"
+              autoComplete="current-password"
+              maxLength={72}
+              placeholder="输入当前使用的密码"
+              {...passwordForm.getInputProps('oldPassword')}
+              invalid={Boolean(passwordForm.errors.oldPassword)}
+            />
+          </Field>
+          <Field
+            label="新密码"
+            htmlFor="profile-new-password"
+            required
+            hint="6-72 位，建议字母与数字组合"
+            error={passwordForm.errors.newPassword}
+          >
+            <Input
+              id="profile-new-password"
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              placeholder="输入新密码"
+              {...passwordForm.getInputProps('newPassword')}
+              invalid={Boolean(passwordForm.errors.newPassword)}
+            />
+          </Field>
+          <Field
+            label="确认新密码"
+            htmlFor="profile-confirm-password"
+            required
+            error={passwordForm.errors.confirmPassword}
+          >
+            <Input
+              id="profile-confirm-password"
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              placeholder="再次输入新密码"
+              {...passwordForm.getInputProps('confirmPassword')}
+              invalid={Boolean(passwordForm.errors.confirmPassword)}
+            />
+          </Field>
+          {passwordForm.submitError ? (
+            <p className="text-caption text-error">{passwordForm.submitError}</p>
           ) : null}
         </Form>
       </Modal>

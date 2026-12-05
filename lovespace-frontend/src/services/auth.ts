@@ -77,3 +77,14 @@ export async function uploadAvatar(file: File) {
   })
   return data
 }
+
+export type ChangePasswordPayload = {
+  oldPassword: string
+  newPassword: string
+}
+
+/** 修改密码：校验旧密码，成功后新密码即时生效（code!==0 时 message 为失败原因） */
+export async function changePassword(req: ChangePasswordPayload) {
+  const { data } = await http.put<ApiResponse<null>>('/api/v1/user/profile/password', req)
+  return data
+}

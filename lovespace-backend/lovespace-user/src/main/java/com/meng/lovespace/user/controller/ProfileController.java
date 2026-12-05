@@ -2,6 +2,7 @@ package com.meng.lovespace.user.controller;
 
 import com.meng.lovespace.common.web.ApiResponse;
 import com.meng.lovespace.user.config.AvatarUploadProperties;
+import com.meng.lovespace.user.dto.ChangePasswordRequest;
 import com.meng.lovespace.user.dto.UpdateProfileRequest;
 import com.meng.lovespace.user.dto.UserDtoMapper;
 import com.meng.lovespace.user.dto.UserResponse;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,19 +42,23 @@ public class ProfileController {
     private final UserService userService;
     private final AvatarStorageService avatarStorageService;
     private final AvatarUploadProperties avatarUploadProperties;
+    private final PasswordEncoder passwordEncoder;
 
     /**
      * @param userService 用户数据服务
      * @param avatarStorageService OSS 或本地存储实现
      * @param avatarUploadProperties 上传校验配置
+     * @param passwordEncoder 密码编码器（BCrypt）
      */
     public ProfileController(
             UserService userService,
             AvatarStorageService avatarStorageService,
-            AvatarUploadProperties avatarUploadProperties) {
+            AvatarUploadProperties avatarUploadProperties,
+            PasswordEncoder passwordEncoder) {
         this.userService = userService;
         this.avatarStorageService = avatarStorageService;
         this.avatarUploadProperties = avatarUploadProperties;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
@@ -125,6 +131,37 @@ public class ProfileController {
 
         userService.updateById(u);
         return ApiResponse.ok(UserDtoMapper.toResponse(u));
+    }
+
+    /**
+     * 修改当前用户密码：校验旧密码后写入新哈希；新旧密码不能相同。
+     * 仅记录非敏感字段，密码明文/哈希不落日志。
+     *
+     * @param auth 当前用户
+     * @param req 旧密码与新密码
+     * @return 成功返回空 data；旧密码错误 40020 / 新旧相同 40021
+     */
+    @PutMapping("/password")
+    public ApiResponse<Void> changePassword(
+            Authentication auth, @Valid @RequestBody ChangePasswordRequest req) {
+        JwtUserPrincipal p = (JwtUserPrincipal) auth.getPrincipal();
+        User u = userService.getById(p.userId());
+        if (u == null) {
+            log.warn("profile.password user not found userId={}", p.userId());
+            return ApiResponse.error(40400, "user not found");
+        }
+        if (!passwordEncoder.matches(req.oldPassword(), u.getPasswordHash())) {
+            log.warn("profile.password rejected userId={} reason=bad_old_password", p.userId());
+            return ApiResponse.error(40020, "当前密码不正确");
+        }
+        if (passwordEncoder.matches(req.newPassword(), u.getPasswordHash())) {
+            log.warn("profile.password rejected userId={} reason=same_password", p.userId());
+            return ApiResponse.error(40021, "新密码不能与当前密码相同");
+        }
+        u.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        userService.updateById(u);
+        log.info("profile.password changed userId={}", p.userId());
+        return ApiResponse.ok();
     }
 
     /**
