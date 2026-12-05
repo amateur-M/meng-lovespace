@@ -34,6 +34,9 @@ export const queryKeys = {
     list: (coupleId: string) => ['album', coupleId, 'list'] as const,
     photos: (albumId: string, page: number, pageSize: number) =>
       ['album', 'photos', albumId, page, pageSize] as const,
+    /** 纪念日照片墙随机抽样（独立 key：缓存内容为抽样结果而非整页数据） */
+    photoWall: (albumId: string, sampleSize: number, poolSize: number) =>
+      ['album', 'photoWall', albumId, sampleSize, poolSize] as const,
   },
   plan: {
     all: (coupleId: string) => ['plan', coupleId] as const,

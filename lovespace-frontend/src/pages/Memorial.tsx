@@ -14,7 +14,7 @@ import { useConfirm } from '../components/common/ConfirmDialog'
 import { MemorialForm } from '../components/feature/memorial/MemorialForm'
 import { useCoupleInfo } from '../hooks/useCouple'
 import { useMemorialList, useNextMemorial, useUpcomingMemorials } from '../hooks/useMemorial'
-import { useAlbums, useAlbumPhotos } from '../hooks/useAlbum'
+import { useAlbums, useRandomPhotoWall } from '../hooks/useAlbum'
 import { deleteMemorial, monthDayKey } from '../services/memorial'
 import type { MemorialDay } from '../services/memorial'
 import { queryKeys } from '../lib/queryKeys'
@@ -35,8 +35,8 @@ export default function Memorial() {
 
   const albumsQuery = useAlbums(coupleId)
   const firstAlbumId = albumsQuery.data?.[0]?.id ?? null
-  // 拉大候选池，每次加载随机抽取上墙，避免固定照片重复出现
-  const photosQuery = useAlbumPhotos(firstAlbumId, 1, 50)
+  // 照片墙：候选池 50 张，每次加载随机抽 12 张（抽样在请求层完成）
+  const photosQuery = useRandomPhotoWall(firstAlbumId)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MemorialDay | null>(null)
@@ -56,16 +56,7 @@ export default function Memorial() {
   }, [upcomingQuery.data])
 
   const next = nextQuery.data
-  // Fisher-Yates 洗牌后取 12 张；依赖照片数据本体，仅在重新加载时重新抽样
-  const photos = useMemo(() => {
-    const pool = photosQuery.data?.photos ?? []
-    const shuffled = [...pool]
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-    }
-    return shuffled.slice(0, 12)
-  }, [photosQuery.data])
+  const photos = photosQuery.data ?? []
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.memorial.all(coupleId ?? '') })
