@@ -6,6 +6,14 @@
 
 ## 2026-12-05
 
+### 会话 I · 下拉组件重设计与照片拍摄地点
+
+- [前端] **下拉组件重设计**（`a91da78`）：`ui/Select.tsx` 由原生 `<select>` 重写为**自建浮层**——选中项打勾、hover/键盘高亮（↑↓/Home/End/Enter/Esc）、选项超过 8 项自动出现搜索框、占位可清空、点外部关闭、`animate-dropdown-in` 入场。完整保留 `SelectHTMLAttributes` 与 `onChange(event.target.value)` 签名并合成等价事件对象，`useForm.getInputProps()` 展开与 10 处调用点零改动。
+- [前端] **ESC 层级关闭**：浮层 ESC 走 document 捕获阶段 + `stopImmediatePropagation`；`DatePicker` 补 `[data-dropdown-panel]` 检测兜底，日历内时/分下拉与嵌套 Modal 不连带关闭。日历时/分两个原生 `<select>` 改用新 `Select`（紧凑尺寸、自动滚动到当前值），全局下拉观感统一。
+- [前端] **照片拍摄地点**（`13c2afa`）：`PhotoViewer` 编辑表单新增「拍摄地点」（选填 / 100 字上限 / pin 图标前缀），保存为 `location_json` 的 `{name}` 结构；复用 V2 时间轴 `parseLocation` / `locationText`，与 V1 数据结构兼容，**后端字段与 update 接口零改动**。大图信息行、`PhotoWall` 卡片与灯箱、`PhotoCarousel` 描述浮层同步展示地点（无地名时回退经纬度）。
+- [门禁] `npm run build` 通过（8.49s / 7.73s）、`npm run lint` 0 problem、`check:colors` 新增硬编码色值 0。
+- [文档] 本批写回：SESSION_BOOTSTRAP（速览 / D6）、TODO（功能迭代与联调清单）、decisions（前端视觉 / 纪念日 / 前端全局样式清除 antd 时代表述）、重构清单 D6 演进附注。
+
 ### 会话 H · 组件与功能迭代（日期组件 / 相册轮播 / 照片墙随机 / 修改密码）
 
 - [前端] **日期组件重设计**（`fadb4b9`）：`ui/DatePicker.tsx` 由原生 `input[type=date]` 包装重写为**自建日历弹层**——周一起始、今天标记、min/max 禁选、`withTime` 面板内选时:分、可清空；ESC 走捕获阶段拦截，嵌套 Modal 时优先关日历不连带关弹窗。对外 API 不变，12 处调用零改动。**D6 决策演进**（用户需求驱动）：保留「零第三方日历库」，放弃「原生控件包装」，见 decisions.md 与 SESSION_BOOTSTRAP。
