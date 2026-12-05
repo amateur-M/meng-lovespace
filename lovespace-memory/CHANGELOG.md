@@ -6,6 +6,14 @@
 
 ## 2026-12-05
 
+### 会话 J · 四项缺陷修复（弹层截断 / 双回复 / 弹窗尺寸 / 幻灯片）
+
+- [修复] **日历弹层被截断/撑大页面**（`ec2754e`）：`DatePicker` 弹层由触发器内 `absolute` 改为 **portal 到 body + `fixed` 定位**——按触发器矩形计算坐标，下方空间不足自动上翻、左右 clamp 视口边缘；打开期间监听 `resize` 与捕获阶段 `scroll` 重定位。一次修复私密消息定时输入被 `overflow-hidden` 卡片截断、弹窗内 `overflow-auto` 截断、以及 absolute 弹层撑出页面滚动条三类场景。
+- [修复] **恋爱问答一次发送出现两条回复**（`2da66eb`）：根因是 done 后 invalidate 使服务端消息列表含助手回复，而本地流式副本 `chat.content` 未清空、渲染条件又命中 → 渲染两次。`useSseChat` 新增 `reset()`，页面 `onDone` 在 invalidate 完成后调用，回复由服务端消息列表唯一接管。
+- [修复] **照片查看弹窗尺寸随照片变化 + 幻灯片应只展示图片**（`69a41e9`）：图片容器由 `max-h-[62vh]`（高度随宽高比变）改为**固定 `h-[56vh]` + object-contain**，弹窗尺寸稳定；`playing` 状态提升到 `PhotoViewer` 外层组件（面板按照片 key 重挂载不再重置暂停状态）；播放模式只渲染大图 + 左右切换 + 暂停/序号浮层（点击图片可暂停），标题、编辑信息表单、收藏/删除操作行全部隐藏，暂停后回到完整查看视图。
+- [门禁] `npm run build` 通过（9.11s / 11.48s）、`npm run lint` 0 problem、`check:colors` 新增硬编码色值 0。
+- [文档] 本批写回：SESSION_BOOTSTRAP 速览、TODO 功能迭代与联调清单。
+
 ### 会话 I · 下拉组件重设计与照片拍摄地点
 
 - [前端] **下拉组件重设计**（`a91da78`）：`ui/Select.tsx` 由原生 `<select>` 重写为**自建浮层**——选中项打勾、hover/键盘高亮（↑↓/Home/End/Enter/Esc）、选项超过 8 项自动出现搜索框、占位可清空、点外部关闭、`animate-dropdown-in` 入场。完整保留 `SelectHTMLAttributes` 与 `onChange(event.target.value)` 签名并合成等价事件对象，`useForm.getInputProps()` 展开与 10 处调用点零改动。
