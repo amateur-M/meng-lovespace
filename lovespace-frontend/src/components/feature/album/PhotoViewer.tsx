@@ -30,11 +30,26 @@ export type PhotoViewerProps = {
 }
 
 /** 画板 05：大图查看 + 上一张/下一张 + 收藏 + 编辑信息（D6 表单，不改端点） */
-export function PhotoViewer({ photos, index, ...rest }: PhotoViewerProps) {
+export function PhotoViewer({ photos, index, slideshow = false, ...rest }: PhotoViewerProps) {
   const photo = photos[index]
+  // playing 提升到外层：面板按照片 key 重挂载，播放/暂停状态不随切图丢失
+  const [playing, setPlaying] = useState(slideshow)
+  useEffect(() => {
+    if (slideshow) setPlaying(true)
+  }, [slideshow])
   if (!photo) return null
-  // key 保证切换照片时表单与播放状态重新初始化，无需在 effect 中 reset
-  return <PhotoViewerPanel key={photo.id} photo={photo} photos={photos} index={index} {...rest} />
+  // key 保证切换照片时表单重新初始化，无需在 effect 中 reset
+  return (
+    <PhotoViewerPanel
+      key={photo.id}
+      photo={photo}
+      photos={photos}
+      index={index}
+      playing={playing}
+      onTogglePlaying={() => setPlaying((prev) => !prev)}
+      {...rest}
+    />
+  )
 }
 
 function PhotoViewerPanel({
@@ -44,12 +59,16 @@ function PhotoViewerPanel({
   photo,
   onIndexChange,
   onClose,
-  slideshow = false,
-}: PhotoViewerProps & { photo: AlbumPhoto }) {
+  playing,
+  onTogglePlaying,
+}: PhotoViewerProps & {
+  photo: AlbumPhoto
+  playing: boolean
+  onTogglePlaying: () => void
+}) {
   const toast = useToast()
   const confirm = useConfirm()
   const queryClient = useQueryClient()
-  const [playing, setPlaying] = useState(slideshow)
 
   const editForm = useForm({
     initialValues: {
@@ -111,15 +130,65 @@ function PhotoViewerPanel({
     if (ok) deleteMutation.mutate()
   }
 
+  // 幻灯片播放中：只展示大图（点击图片可暂停），隐藏标题、编辑信息与操作行
+  if (playing) {
+    return (
+      <Modal open onClose={onClose} width={960}>
+        <div className="relative overflow-hidden rounded-image bg-softPink">
+          <img
+            src={resolveMediaUrl(photo.imageUrl)}
+            alt={photo.description ?? ''}
+            onClick={onTogglePlaying}
+            className="h-[68vh] w-full cursor-pointer object-contain"
+            aria-label="点击暂停幻灯片"
+          />
+          {photos.length > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="上一张"
+                onClick={() => onIndexChange((index - 1 + photos.length) % photos.length)}
+                className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-chip bg-surface text-ink shadow-card hover:bg-softPink"
+              >
+                <Icon name="arrowLeft" size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="下一张"
+                onClick={() => onIndexChange((index + 1) % photos.length)}
+                className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-chip bg-surface text-ink shadow-card hover:bg-softPink"
+              >
+                <Icon name="arrowRight" size={18} />
+              </button>
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onTogglePlaying}
+                  className="flex min-h-9 items-center rounded-chip bg-surface/90 px-4 text-caption font-medium text-ink shadow-card hover:bg-surface"
+                >
+                  暂停
+                </button>
+                <span className="rounded-chip bg-ink/55 px-3 py-1 font-numeral text-caption text-surface">
+                  {index + 1} / {photos.length}
+                </span>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </Modal>
+    )
+  }
+
   return (
     <Modal open onClose={onClose} width={960} title="照片">
       <div className="grid grid-cols-3 gap-6">
         <div className="col-span-2">
-          <div className="relative overflow-hidden rounded-image bg-softPink">
+          {/* 固定高度容器：弹窗尺寸不随照片宽高比变化 */}
+          <div className="relative h-[56vh] overflow-hidden rounded-image bg-softPink">
             <img
               src={resolveMediaUrl(photo.imageUrl)}
               alt={photo.description ?? ''}
-              className="max-h-[62vh] w-full object-contain"
+              className="h-full w-full object-contain"
             />
             {photos.length > 1 ? (
               <>
@@ -161,7 +230,7 @@ function PhotoViewerPanel({
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setPlaying((prev) => !prev)}
+                  onClick={onTogglePlaying}
                   icon={<Icon name="play" size={14} />}
                 >
                   {playing ? '暂停幻灯片' : '播放幻灯片'}
