@@ -15,8 +15,9 @@ import { Icon } from '../../components/common/Icon'
 import { AsyncBoundary } from '../../components/common/AsyncBoundary'
 import { MediaUploader } from '../../components/common/MediaUploader'
 import { AlbumCard } from '../../components/feature/album/AlbumCard'
+import { PhotoCarousel } from '../../components/feature/album/PhotoCarousel'
 import { useCoupleInfo } from '../../hooks/useCouple'
-import { useAlbums } from '../../hooks/useAlbum'
+import { useAlbums, useAlbumPhotos } from '../../hooks/useAlbum'
 import { useForm } from '../../hooks/useForm'
 import { createAlbum, updateAlbum, uploadAlbumPhotoAuto } from '../../services/album'
 import { queryKeys } from '../../lib/queryKeys'
@@ -30,6 +31,11 @@ export default function Album() {
   const coupleId = couple?.bindingId ?? null
   const albumsQuery = useAlbums(coupleId)
   const albums = albumsQuery.data ?? []
+
+  // 顶部「最近回忆」轮播：取最近有更新的第一个相册最新照片
+  const firstAlbumId = albums[0]?.id ?? null
+  const recentPhotosQuery = useAlbumPhotos(firstAlbumId, 1, 10)
+  const recentPhotos = recentPhotosQuery.data?.photos ?? []
 
   const [createOpen, setCreateOpen] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -110,6 +116,24 @@ export default function Album() {
           </Button>
         </div>
       </div>
+
+      {firstAlbumId && recentPhotos.length > 0 ? (
+        <section aria-label="最近回忆">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-cardTitle text-ink">最近回忆</h2>
+              <p className="mt-1 text-caption text-muted">来自「{albums[0]?.name}」的最新照片</p>
+            </div>
+            <Link
+              to={`/album/${firstAlbumId}`}
+              className="text-caption font-medium text-brand-deep hover:text-ink"
+            >
+              查看相册
+            </Link>
+          </div>
+          <PhotoCarousel photos={recentPhotos} albumId={firstAlbumId} albumName={albums[0]?.name} />
+        </section>
+      ) : null}
 
       <AsyncBoundary
         query={albumsQuery}
