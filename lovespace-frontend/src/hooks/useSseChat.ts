@@ -76,5 +76,12 @@ export function useSseChat({ onDone }: { onDone: (conversationId: string) => voi
     setStreaming(false)
   }, [])
 
-  return { streaming, content, retrieved, error, send, stop }
+  /** 清空本地流式副本：done 后回复已由服务端消息列表接管，调用方 invalidate 完成后调用，避免同一条回复渲染两次 */
+  const reset = useCallback(() => {
+    setContent('')
+    setRetrieved([])
+    setError(null)
+  }, [])
+
+  return { streaming, content, retrieved, error, send, stop, reset }
 }

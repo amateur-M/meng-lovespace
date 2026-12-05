@@ -43,6 +43,8 @@ export default function LoveQAPage() {
           ? queryClient.invalidateQueries({ queryKey: queryKeys.loveQa.messages(id) })
           : Promise.resolve(),
       ])
+      // 服务端消息列表此时已包含该回复，清空本地流式副本，避免同一条回复渲染两次
+      chat.reset()
     },
   })
 
