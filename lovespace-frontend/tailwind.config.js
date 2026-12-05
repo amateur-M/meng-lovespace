@@ -73,10 +73,16 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(28px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        // 下拉浮层展开：轻微下滑 + 淡入
+        'dropdown-in': {
+          '0%': { opacity: '0', transform: 'translateY(-6px) scale(0.98)' },
+          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
       },
       animation: {
         'modal-in': 'modal-in 0.25s ease-out',
         'wall-in': 'wall-in 0.5s ease-out both',
+        'dropdown-in': 'dropdown-in 0.16s ease-out',
       },
     },
   },

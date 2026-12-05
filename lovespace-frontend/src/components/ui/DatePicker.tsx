@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { cx } from '../../lib/cx'
 import { Icon } from '../common/Icon'
+import { Select } from './Select'
 
 export type DatePickerProps = {
   /** 控件值：YYYY-MM-DD 或 YYYY-MM-DDTHH:mm */
@@ -24,6 +25,8 @@ export type DatePickerProps = {
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+const HOUR_OPTIONS = HOURS.map((hour) => ({ label: hour, value: hour }))
+const MINUTE_OPTIONS = MINUTES.map((minute) => ({ label: minute, value: minute }))
 
 /** 周一为一周起点（中文日历惯例） */
 function toGridStart(view: Dayjs): Dayjs {
@@ -88,6 +91,8 @@ export function DatePicker({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
+        // 面板内若有打开的下拉（时/分），本次 ESC 只关最内层，不连带关日历
+        if (rootRef.current?.querySelector('[data-dropdown-panel]')) return
         setOpen(false)
       }
     }
@@ -267,34 +272,28 @@ export function DatePicker({
           {withTime ? (
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-subtle pt-3">
               <span className="text-caption text-muted">时间</span>
-              <div className="flex items-center gap-1">
-                <select
+              <div className="flex items-center gap-1.5">
+                <Select
                   aria-label="小时"
+                  options={HOUR_OPTIONS}
                   value={hour}
                   onChange={(event) => setTime(event.target.value, minute)}
                   disabled={!selected}
-                  className="font-numeral min-h-9 rounded-input border border-subtle bg-surface px-2 text-caption text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
-                >
-                  {HOURS.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  size="sm"
+                  className="w-[4.5rem]"
+                />
                 <span className="text-caption text-muted">:</span>
-                <select
+                <Select
                   aria-label="分钟"
+                  options={MINUTE_OPTIONS}
                   value={minute}
                   onChange={(event) => setTime(hour, event.target.value)}
                   disabled={!selected}
-                  className="font-numeral min-h-9 rounded-input border border-subtle bg-surface px-2 text-caption text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
-                >
-                  {MINUTES.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                  searchable={false}
+                  size="sm"
+                  className="w-[4.5rem]"
+                />
               </div>
             </div>
           ) : null}
