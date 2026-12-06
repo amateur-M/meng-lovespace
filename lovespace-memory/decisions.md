@@ -66,6 +66,20 @@
 5. **描述回退链**：照片 caption = `description` → `摄于 takenDate` → 「这一天的小美好」
 6. **拍摄地点（2026-12-05）**：`PhotoViewer` 表单字段 `locationName` → `location_json` 的 `{"name": "..."}`（选填、100 字上限、清空写 `null`）；与时间轴 `TimelineForm` 同构，共用 `utils/timelineFields.ts` 的 `parseLocation` / `locationText`。后端 `album_photos.location_json` 列与 `PUT /api/v1/albums/{albumId}/photos/{photoId}` 早已支持，**本次零后端改动**
 
+## 情侣记忆 RAG（2026-12-05 决策，设计已定稿，代码未实施）
+
+> 设计文档 `LOVE_MEMORY_RAG.md` §10；评审与问题清单见 `LOVE_MEMORY_RAG_REVIEW.md`。以下 9 条为开工前必须遵守的决策，避免边做边改架构。
+
+1. **事实与语义分流（D4）**：纪念日/在一起天数/次数统计/"最近一次"这类**确定性事实**走新增 `MemoryFactQuery`（纯 SQL + 日期计算），**不走向量检索**；向量检索只服务"那次在西湖边散步"这类语义回忆。理由：向量检索对"相似但错误"的条目无免疫力，且 `couple_binding.relationship_days` 只在改开始日时回写，静态入库次日起即错。判定用规则优先（正则 + 日期表达式 + 关键词表），不引入分类模型。
+2. **双库物理分离（D5/D8）**：新建独立 Milvus 集合 **`love_memory_base`**（1536 维 / COSINE / IVF_FLAT 起步），与现有 `love_knowledge_base` 并存；两个 `VectorStore` Bean **全部显式声明**（基于同一个 `MilvusServiceClient`），**不依赖 Spring AI 自动配置**（自动配置只提供一个 store，且 `@ConditionalOnMissingBean` 行为不确定）。启动日志必须出现两个 store。
+3. **台账复用（D9）**：记忆条目复用 `love_qa_documents`，加 `source_type`/`source_id`/`visibility` 三列 + 唯一键 `uk_love_qa_doc_source(couple_id, source_type, source_id)`；`source_type IS NULL` 表示手动知识文章。**`LoveQaKeywordMapper` 知识分支必须加 `AND d.source_type IS NULL`**，否则记忆条目会被 FULLTEXT 召回进"知识"结果（存量行全为 NULL，向后兼容）。
+4. **隐私分级（硬约束）**：仅 `coupleId` 隔离不够。`love_records.visibility=1`（仅自己可见）的记录必须只对作者可见，检索 filter 统一为 `coupleId == 'X' && (visibility == '2' || ownerUserId == '当前用户')`，由 `MemoryRetrievalRouter` 单点生成，**禁止业务侧拼表达式**。私密消息整体不入库。
+5. **鉴权派生（硬约束）**：`/api/v1/ai/love-memory/*` 全部端点的 `coupleId` 取自登录态（`getCoupleInfo.bindingId`），**请求体不接受 `coupleId`**；成员校验复用 `LoveQaChatRetrievalValidator` 路径；越权统一 40393。
+6. **同步一致性**：业务写操作**同事务写 `memory_sync_outbox`**（唯一键合并同业务键的多次变更），消费者用 `@TransactionalEventListener(AFTER_COMMIT)` + 30s 轮询兜底；重试 1s/4s/16s + 抖动，3 次后 `FAILED` 告警；每日对账（台账 `chunk_count` 之和 vs Milvus 实际向量数）。**禁止**在业务事务内直接调用同步逻辑。
+7. **删除墓碑**：用户在记忆管理页删除条目（业务记录仍在）→ 台账置 `SUPPRESSED`，**兜底与全量同步必须跳过 `SUPPRESSED`**，否则下一轮会重新生成被删条目；业务记录删除 → outbox `DELETE` → 删台账 + 删向量；解绑/注销按 `couple_id`/`ownerUserId` 级联清理。
+8. **数据前提（DDL 必须先做）**：`album_photos`、`plan_tasks` 当前**无 `updated_at`**，定时兜底捕获不到"改照片描述/完成任务"，实施前补列；新增 `memory_sync_cursor` 存同步游标；全量同步 500/批、并发 2、断点续传。
+9. **向量库升级路径（D1/D2/D3）**：partition key 只在**向量数 > 500 万或检索 P95 > 800ms** 时启用（Milvus v2.4+ 支持，默认 64 分区、集合上限 1024，但要求标量字段 + 自研写入路径，需放弃 Spring AI 固定 schema）；embedding 单价与 TPM **不在设计中写死**，由 S1 从官方计费页取值后写入成本表。
+
 ## 业务规则摘录
 
 1. **恋爱天数**：`ChronoUnit.DAYS.between(startDate, today) + 1`（含首日），业务日期 Asia/Shanghai

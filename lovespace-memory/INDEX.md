@@ -21,7 +21,8 @@
 | RAG 优化专项（Embedding 缓存、Prompt 压缩、Latency 埋点、检索可视化） | [RAG_OPTIMIZATION.md](./RAG_OPTIMIZATION.md) |
 | **RAG 分阶段优化计划**（摄入→召回→韧性→观测；任务拆解与 Sprint） | [RAG_PHASED_OPTIMIZATION.md](./RAG_PHASED_OPTIMIZATION.md) |
 | **情侣行程规划 Agent**（P0–P3 计划，**未实施**） | [TRAVEL_PLANNER_AGENT.md](./TRAVEL_PLANNER_AGENT.md) |
-| **情侣记忆 RAG**（双库设计，**未实施**） | [LOVE_MEMORY_RAG.md](./LOVE_MEMORY_RAG.md) |
+| **情侣记忆 RAG**（双库设计，**设计已定稿、未实施**） | [LOVE_MEMORY_RAG.md](./LOVE_MEMORY_RAG.md) |
+| **情侣记忆 RAG 设计评审**（问题清单 / 优化方案 / 可执行计划） | [LOVE_MEMORY_RAG_REVIEW.md](./LOVE_MEMORY_RAG_REVIEW.md) |
 
 ## 文件一览（一句话）
 

@@ -96,7 +96,7 @@
 - [ ] 安全项：后端 `application.yml` 明文数据库凭据脱敏，并在仓库公开前清理 Git 历史。
 - [ ] 「记住我」新语义（sessionStorage）需在联调时验证：关闭标签页后应要求重新登录。
 - [ ] **RAG 后续阶段**：阶段 1/2 已落地（含 P2-A/B/C/E），下一步为阶段 3 韧性或 P2-D Query 增强，见 `RAG_PHASED_OPTIMIZATION.md`；存量库需按 `blockers.md` 补执行新增 SQL。
-- [ ] **未实施的计划文档**：`LOVE_MEMORY_RAG.md`（情侣记忆双库）与 `TRAVEL_PLANNER_AGENT.md`（P0 尚未开始）均处于设计阶段，启动前需产品拍板数据源/Key 与范围。
+- [ ] **未实施的计划文档**：`LOVE_MEMORY_RAG.md` **设计已定稿（2026-12-05，9 项决策见其 §10 与 `decisions.md`）**，只差启动拍板即可按 §6 的 S0 开工（评审与 P0 缺陷清单见 `LOVE_MEMORY_RAG_REVIEW.md`）；`TRAVEL_PLANNER_AGENT.md`（P0 尚未开始）处于设计阶段，按 D7 决策后置于记忆 RAG 之后。
 
 ## 五、阻塞
 

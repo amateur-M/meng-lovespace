@@ -6,6 +6,15 @@
 
 ## 2026-12-05
 
+### 会话 L · 情侣记忆 RAG 设计评审
+
+- [文档] 新增 `LOVE_MEMORY_RAG_REVIEW.md`：对 `LOVE_MEMORY_RAG.md` 做实证评审（逐条核对 `RagRetrievalPipeline` / `RagReciprocalRankFusion` / `RagL1Reranker` / `DocumentIngestPipeline` / `RagRetrievalFilterBuilder` / `LoveQaChatRetrievalValidator` / 各业务表 DDL）。结论：方案可执行，但需先修 5 项 P0（`love_records.visibility=1` 隐私泄露、记忆端点未复用 couples 校验器、台账与向量缺一致性协议与删除墓碑、事件驱动缺事务边界、`album_photos`/`plan_tasks` 缺 `updated_at` 致增量兜底失效），并纠正 3 项架构判断（"双库"实为同集合双 filter、结构化事实题不该走向量检索、评测集被错放到 P2）。
+- [文档] 评审产出优化方案 10 项（O1–O10，含证据/原因/收益/优先级/人日）与 6 阶段可执行计划（S0–S5，总计约 18.5 人日；单人 4 周、双人并行 3 周），附量化验收门禁 M0–M5、8 条风险登记与 8 项待确认清单。
+- [事实] 核验确认：Spring AI 1.0.0 的 `MilvusFilterExpressionConverter` 会把 filter DSL 的 key 改写为 `metadata["key"]`，因此新增 `sourceType`/`visibility` 等 metadata 无需改集合 schema；但 `RagL1Reranker` 的 recency 依据 `ingestedAt`（入库时间）而非业务 `date`，原文 P2-2"直接复用"不成立。
+- [说明] 本次仅新增评审文档，未改业务代码与 `LOVE_MEMORY_RAG.md` 原文（修订建议见评审文档 §9，待产品拍板后统一改写）。
+- [决策] **同日定稿**：8 项待确认（评审 §8）+ 追加 1 项（台账复用）全部拍定，写入 `LOVE_MEMORY_RAG.md` §10 与 `decisions.md` 新增「情侣记忆 RAG」节（9 条）。核心结论：事实类走 `MemoryFactQuery`（SQL）而非向量检索；记忆库独立集合 `love_memory_base` + 双 `VectorStore` 显式声明；台账复用 `love_qa_documents` + 三列 + 唯一键，知识分支 SQL 加 `source_type IS NULL`；隐私按 `visibility`/`ownerUserId` 三级过滤；同步走 outbox + `AFTER_COMMIT` + 墓碑 + 每日对账；partition key 降为 P3 升级路径（向量 >500 万 或 P95 >800ms 触发）。
+- [文档] 按评审 §9 逐节改写 `LOVE_MEMORY_RAG.md` 为定稿版：新增 §1.3 三类问题判定、§1.4 事实通道架构、§3.3 三段分流 + 分层配额（删跨池 RRF）、§3.4 `MemoryFactQuery`、§4.3 事务边界、§4.6 删除墓碑、§4.7 兜底与对账、§4.8 限流成本、§5.4 四段 DDL、§6.1 资源清单、§7 量化验收、§10 决策记录；修订 §2.2（天数不静态入库）、§2.3（+`visibility`/`ownerUserId`）、§4.4（台账结论）、§6（重排为 S0–S5 + 门禁 M0–M5）；评审文档 §8 改为"已定案"对照表。
+
 ### 会话 K · 文档一致性审计（本次）
 
 - [文档] 核对实际代码、Git 远端与全部 `lovespace-memory/*.md`：修正「仅 commit 未 push」为 `refactor/ui-v2` 已同步 `5d4776b`（`origin/main` 仍 `0d92c2d`）；端点数统一为 **74**（冻结 73 + 修改密码 1，已按 `services/` 字符串复核）。
